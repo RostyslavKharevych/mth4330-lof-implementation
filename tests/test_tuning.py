@@ -1,0 +1,118 @@
+
+import numpy as np
+import pytest
+
+from src.preprocessing import DatasetSplit
+from src.tuning.grid_search import grid_search_validation
+from src.tuning import run_experiments as runner
+
+
+def make_toy_split(seed):
+    return DatasetSplit(
+        X_train=np.array([[10.0], [11.0]]),
+        X_val=np.array([[0.0], [1.0], [2.0], [3.0]]),
+        X_test=np.array([[100.0], [101.0]]),
+        y_train=np.array([0, 0]),
+        y_val=np.array([0, 0, 1, 1]),
+        y_test=np.array([1, 0]),
+        seed=seed,
+    )
+
+
+def toy_scorer_factory(direction=1):
+    def _score(X_train, X_eval):
+        # Fail if the tuner accidentally evaluates test observations.
+        assert np.max(X_eval[:, 0]) <= 3.0
+        return direction * X_eval[:, 0]
+
+    return _score
+
+
+def test_selects_highest_validation_ap():
+    splits = {
+        42: make_toy_split(42),
+        123: make_toy_split(123),
+    }
+
+    result = grid_search_validation(
+        scorer_factory=toy_scorer_factory,
+        param_grid={"direction": [-1, 1]},
+        splits=splits,
+    )
+
+    assert result["best_params"] == {"direction": 1}
+    assert result["best_validation"]["mean"]["ap"] == pytest.approx(1.0)
+    assert len(result["history"]) == 2
+
+
+def test_rejects_empty_splits():
+    with pytest.raises(ValueError):
+        grid_search_validation(
+            toy_scorer_factory,
+            {"direction": [-1, 1]},
+            {},
+        )
+
+def test_parameter_grids():
+    assert runner.build_parameter_grid(
+        "lof", "thyroid", 6
+    ) == {"min_pts": [10, 20, 30, 40, 50, 75, 100, 150]}
+
+    assert runner.build_parameter_grid(
+        "pca", "thyroid", 6
+    ) == {"n_components": [1, 2, 3, 4, 5]}
+
+    assert runner.build_parameter_grid(
+        "knn", "thyroid", 6
+    ) == {"k": [10, 20, 30, 40, 50, 75, 100, 150]}
+
+    assert runner.build_parameter_grid(
+        "pca", "cardio", 21
+    ) == {"n_components": [1, 2, 5, 10, 15, 20]}
+
+    assert runner.build_parameter_grid(
+        "pca", "creditcard", 29
+    ) == {"n_components": [1, 2, 5, 10, 15, 20, 25]}
+
+
+def test_runner_on_synthetic_data(monkeypatch):
+    rng = np.random.default_rng(42)
+
+    X = rng.normal(size=(300, 6))
+    y = np.array([0] * 240 + [1] * 60)
+
+    # Create a small group of anomalous observations.
+    X[y == 1] += 4.0
+
+    def fake_loader(name, **kwargs):
+        assert name == "thyroid"
+        return X, y
+
+    monkeypatch.setattr(
+        runner, "load_dataset", fake_loader
+    )
+
+    result = runner.run_validation_experiments(
+        "thyroid",
+        "knn",
+        seeds=(42, 123),
+    )
+
+    assert result["n_samples"] == 300
+    assert result["n_features"] == 6
+    assert result["seeds"] == [42, 123]
+    assert set(result["results_by_seed"]) == {"42", "123"}
+
+    for seed_result in result["results_by_seed"].values():
+        assert seed_result["best_params"]["k"] in [
+            10, 20, 30, 40, 50, 75, 100, 150
+        ]
+        assert 0.0 <= seed_result["best_validation"]["ap"] <= 1.0
+        assert len(seed_result["history"]) == 8
+
+
+def test_rejects_unknown_model():
+    with pytest.raises(ValueError):
+        runner.run_validation_experiments(
+            "thyroid", "unknown"
+        )
