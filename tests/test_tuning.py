@@ -116,3 +116,69 @@ def test_rejects_unknown_model():
         runner.run_validation_experiments(
             "thyroid", "unknown"
         )
+
+
+def test_run_test_experiments_and_summary_tables(monkeypatch, tmp_path):
+    rng = np.random.default_rng(7)
+    X = rng.normal(size=(300, 6))
+    y = np.array([0] * 240 + [1] * 60)
+    X[y == 1] += 4.0
+
+    def fake_loader(name, **kwargs):
+        return X, y
+
+    monkeypatch.setattr(runner, "load_dataset", fake_loader)
+
+    raw_dir = tmp_path / "raw_scores"
+    test_report = runner.run_test_experiments(
+        "thyroid",
+        "knn",
+        seeds=(42, 123),
+        raw_scores_dir=raw_dir,
+    )
+
+    assert test_report["dataset"] == "thyroid"
+    assert test_report["model"] == "knn"
+    assert set(test_report["results_by_seed"]) == {"42", "123"}
+    assert set(test_report["summary"]) == {"mean", "std"}
+
+    for seed in ("42", "123"):
+        entry = test_report["results_by_seed"][seed]
+        assert entry["runtime_sec"] >= 0.0
+        assert set(entry["test_metrics"]) == {"ap", "roc_auc", "precision_at_n"}
+        npz_path = tmp_path / "raw_scores" / f"thyroid_knn_seed{seed}.npz"
+        assert npz_path.is_file()
+        with np.load(npz_path) as data:
+            assert data["y_test"].shape == data["scores"].shape
+            assert data["y_test"].shape[0] == 60
+
+    csv_path, md_path = runner.write_summary_tables([test_report], tmp_path / "test")
+    assert csv_path.is_file() and csv_path.stat().st_size > 0
+    assert md_path.is_file() and md_path.stat().st_size > 0
+    md_text = md_path.read_text(encoding="utf-8")
+    assert "thyroid" in md_text and "knn" in md_text
+
+
+def test_run_all_benchmarks_smoke(monkeypatch, tmp_path):
+    rng = np.random.default_rng(11)
+    X = rng.normal(size=(300, 6))
+    y = np.array([0] * 240 + [1] * 60)
+    X[y == 1] += 4.5
+
+    monkeypatch.setattr(runner, "load_dataset", lambda name, **kwargs: (X, y))
+
+    reports = runner.run_all_benchmarks(
+        datasets=("thyroid",),
+        models=("knn", "pca"),
+        seeds=(42, 123),
+        validation_dir=tmp_path / "validation",
+        test_dir=tmp_path / "test",
+        raw_scores_dir=tmp_path / "raw_scores",
+        reuse_validation=False,
+    )
+
+    assert len(reports) == 2
+    assert (tmp_path / "validation" / "thyroid_knn.json").is_file()
+    assert (tmp_path / "test" / "thyroid_pca.json").is_file()
+    assert (tmp_path / "test" / "summary_table.csv").is_file()
+    assert (tmp_path / "test" / "summary_table.md").is_file()
