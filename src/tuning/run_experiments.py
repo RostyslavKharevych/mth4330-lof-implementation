@@ -1,21 +1,27 @@
 
 import argparse
+import csv
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Optional, Sequence
 
+import numpy as np
+
+from baselines.isolation_forest import make_isolation_forest_scorer
 from baselines.knn_distance import make_knn_scorer
 from baselines.pca_recon import make_pca_scorer
-from baselines.isolation_forest import make_isolation_forest_scorer
 
 from src.data_loader import load_dataset
-from src.evaluator import make_lof_scorer
+from src.evaluator import evaluate_split_with_scores, make_lof_scorer
 from src.preprocessing import (
     DEFAULT_SEEDS,
+    DatasetSplit,
     generate_preprocessed_splits,
 )
 from src.tuning.grid_search import grid_search_validation
 
+DATASET_ORDER: tuple[str, ...] = ("thyroid", "cardio", "creditcard")
+MODEL_ORDER: tuple[str, ...] = ("lof", "knn", "pca", "isolation_forest")
 
 SCORER_FACTORIES = {
     "lof": make_lof_scorer,
@@ -62,20 +68,14 @@ def build_parameter_grid(
     raise ValueError(f"Unknown model: {model_name}")
 
 
-def run_validation_experiments(
+def _load_dataset_and_splits(
     dataset_name: str,
-    model_name: str,
     *,
-    seeds=DEFAULT_SEEDS,
-    data_dir=None,
-) -> dict[str, Any]:
-    """Tune one model on validation data for each random seed."""
-
-    if model_name not in SCORER_FACTORIES:
-        raise ValueError(f"Unknown model: {model_name}")
-
-    # Keep credit-card sampling fixed across all split seeds.
-    loader_kwargs = {}
+    seeds: Sequence[int] = DEFAULT_SEEDS,
+    data_dir: Optional[Path | str] = None,
+) -> tuple[np.ndarray, np.ndarray, dict[int, DatasetSplit]]:
+    """Load dataset with fixed creditcard subsampling and build standardized 60/20/20 splits."""
+    loader_kwargs: dict[str, Any] = {}
     if dataset_name == "creditcard":
         loader_kwargs = {
             "n_samples": 20_000,
@@ -87,9 +87,35 @@ def run_validation_experiments(
         data_dir=data_dir,
         **loader_kwargs,
     )
-
     splits = generate_preprocessed_splits(
         X, y, seeds=seeds, scale=True
+    )
+    return X, y, splits
+
+
+def _write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    """Write JSON payload with parent directory creation and NaN rejection."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, allow_nan=False)
+
+
+def run_validation_experiments(
+    dataset_name: str,
+    model_name: str,
+    *,
+    seeds: Sequence[int] = DEFAULT_SEEDS,
+    data_dir: Optional[Path | str] = None,
+) -> dict[str, Any]:
+    """Tune one model on validation data for each random seed."""
+
+    if model_name not in SCORER_FACTORIES:
+        raise ValueError(f"Unknown model: {model_name}")
+
+    X, _, splits = _load_dataset_and_splits(
+        dataset_name,
+        seeds=seeds,
+        data_dir=data_dir,
     )
 
     param_grid = build_parameter_grid(
@@ -127,19 +153,273 @@ def run_validation_experiments(
     }
 
 
+def _aggregate_test_summary(
+    results_by_seed: Mapping[str, Mapping[str, Any]],
+) -> dict[str, dict[str, float]]:
+    """Compute mean and std across seeds for test metrics and wall-clock runtime."""
+    metric_keys = ("ap", "roc_auc", "precision_at_n")
+    summary_values: dict[str, list[float]] = {
+        **{k: [] for k in metric_keys},
+        "runtime_sec": [],
+    }
+    for seed_entry in results_by_seed.values():
+        for k in metric_keys:
+            summary_values[k].append(float(seed_entry["test_metrics"][k]))
+        summary_values["runtime_sec"].append(float(seed_entry["runtime_sec"]))
+
+    return {
+        "mean": {k: float(np.mean(vals)) for k, vals in summary_values.items()},
+        "std": {k: float(np.std(vals)) for k, vals in summary_values.items()},
+    }
+
+
+def run_test_experiments(
+    dataset_name: str,
+    model_name: str,
+    *,
+    seeds: Sequence[int] = DEFAULT_SEEDS,
+    data_dir: Optional[Path | str] = None,
+    validation_report: Optional[Mapping[str, Any]] = None,
+    raw_scores_dir: Path = Path("results/raw_scores"),
+) -> dict[str, Any]:
+    """
+    Evaluate validation-selected hyperparameters once on held-out X_test per seed.
+
+    Saves raw per-seed y_test labels and continuous anomaly scores as compressed
+    `.npz` archives under `raw_scores_dir` and returns aggregated mean +/- std metrics.
+    """
+    if model_name not in SCORER_FACTORIES:
+        raise ValueError(f"Unknown model: {model_name}")
+
+    X, _, splits = _load_dataset_and_splits(
+        dataset_name,
+        seeds=seeds,
+        data_dir=data_dir,
+    )
+
+    if validation_report is None:
+        validation_report = run_validation_experiments(
+            dataset_name,
+            model_name,
+            seeds=seeds,
+            data_dir=data_dir,
+        )
+    else:
+        if (
+            validation_report.get("dataset") != dataset_name
+            or validation_report.get("model") != model_name
+        ):
+            raise ValueError(
+                f"Validation report mismatch: expected ({dataset_name}, {model_name}), "
+                f"got ({validation_report.get('dataset')}, {validation_report.get('model')})."
+            )
+
+    scorer_factory = SCORER_FACTORIES[model_name]
+    raw_scores_dir = Path(raw_scores_dir)
+    raw_scores_dir.mkdir(parents=True, exist_ok=True)
+
+    results_by_seed: dict[str, dict[str, Any]] = {}
+    val_by_seed = validation_report["results_by_seed"]
+
+    for seed, split in splits.items():
+        seed_key = str(seed)
+        if seed_key not in val_by_seed:
+            raise KeyError(f"Seed {seed} missing from validation_report['results_by_seed'].")
+
+        best_params = dict(val_by_seed[seed_key]["best_params"])
+        val_metrics = dict(val_by_seed[seed_key]["best_validation"])
+
+        scorer = scorer_factory(**best_params)
+        scores, test_metrics, runtime_sec = evaluate_split_with_scores(
+            scorer,
+            split,
+            partition="test",
+        )
+
+        raw_path = raw_scores_dir / f"{dataset_name}_{model_name}_seed{seed}.npz"
+        np.savez_compressed(
+            raw_path,
+            y_test=split.y_test,
+            scores=scores,
+            seed=np.int64(seed),
+        )
+
+        results_by_seed[seed_key] = {
+            "best_params": best_params,
+            "validation_metrics": val_metrics,
+            "test_metrics": test_metrics,
+            "runtime_sec": runtime_sec,
+            "raw_scores_path": str(raw_path),
+        }
+
+    return {
+        "dataset": dataset_name,
+        "model": model_name,
+        "n_samples": int(X.shape[0]),
+        "n_features": int(X.shape[1]),
+        "seeds": list(splits.keys()),
+        "selection_metric": "ap",
+        "results_by_seed": results_by_seed,
+        "summary": _aggregate_test_summary(results_by_seed),
+    }
+
+
+def write_summary_tables(
+    reports: Sequence[Mapping[str, Any]],
+    output_dir: Path,
+) -> tuple[Path, Path]:
+    """Write aggregated mean +/- std test metrics to CSV and Markdown tables."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    csv_path = output_dir / "summary_table.csv"
+    md_path = output_dir / "summary_table.md"
+
+    fieldnames = [
+        "dataset",
+        "model",
+        "n_samples",
+        "n_features",
+        "ap_mean",
+        "ap_std",
+        "roc_auc_mean",
+        "roc_auc_std",
+        "precision_at_n_mean",
+        "precision_at_n_std",
+        "runtime_sec_mean",
+        "runtime_sec_std",
+    ]
+
+    with csv_path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for report in reports:
+            mean = report["summary"]["mean"]
+            std = report["summary"]["std"]
+            writer.writerow({
+                "dataset": report["dataset"],
+                "model": report["model"],
+                "n_samples": report["n_samples"],
+                "n_features": report["n_features"],
+                "ap_mean": f"{mean['ap']:.6f}",
+                "ap_std": f"{std['ap']:.6f}",
+                "roc_auc_mean": f"{mean['roc_auc']:.6f}",
+                "roc_auc_std": f"{std['roc_auc']:.6f}",
+                "precision_at_n_mean": f"{mean['precision_at_n']:.6f}",
+                "precision_at_n_std": f"{std['precision_at_n']:.6f}",
+                "runtime_sec_mean": f"{mean['runtime_sec']:.6f}",
+                "runtime_sec_std": f"{std['runtime_sec']:.6f}",
+            })
+
+    md_lines = [
+        "# Held-Out Test Benchmark Summary (5 Seeds, Mean ± Std)",
+        "",
+        "| Dataset | Model | n | d | AP | ROC-AUC | Precision@n | Test Runtime (s) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for report in reports:
+        mean = report["summary"]["mean"]
+        std = report["summary"]["std"]
+        md_lines.append(
+            f"| {report['dataset']} | {report['model']} | {report['n_samples']} | {report['n_features']} "
+            f"| {mean['ap']:.4f} ± {std['ap']:.4f} "
+            f"| {mean['roc_auc']:.4f} ± {std['roc_auc']:.4f} "
+            f"| {mean['precision_at_n']:.4f} ± {std['precision_at_n']:.4f} "
+            f"| {mean['runtime_sec']:.4f} ± {std['runtime_sec']:.4f} |"
+        )
+    md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+
+    return csv_path, md_path
+
+
+def _load_matching_validation_report(
+    val_path: Path,
+    dataset_name: str,
+    model_name: str,
+    seeds: Sequence[int],
+) -> Optional[dict[str, Any]]:
+    """Return cached validation JSON if dataset, model, and seeds match."""
+    if not val_path.is_file():
+        return None
+    with val_path.open("r", encoding="utf-8") as f:
+        report = json.load(f)
+    if (
+        report.get("dataset") != dataset_name
+        or report.get("model") != model_name
+        or list(report.get("seeds", [])) != list(seeds)
+    ):
+        return None
+    return report
+
+
+def run_all_benchmarks(
+    *,
+    datasets: Sequence[str] = DATASET_ORDER,
+    models: Sequence[str] = MODEL_ORDER,
+    seeds: Sequence[int] = DEFAULT_SEEDS,
+    data_dir: Optional[Path | str] = None,
+    validation_dir: Path = Path("results/validation"),
+    test_dir: Path = Path("results/test"),
+    raw_scores_dir: Path = Path("results/raw_scores"),
+    reuse_validation: bool = True,
+) -> list[dict[str, Any]]:
+    """Run validation tuning (or reuse cached) and single X_test evaluation across all pairs."""
+    validation_dir = Path(validation_dir)
+    test_dir = Path(test_dir)
+    raw_scores_dir = Path(raw_scores_dir)
+
+    test_reports: list[dict[str, Any]] = []
+    for dataset_name in datasets:
+        for model_name in models:
+            val_path = validation_dir / f"{dataset_name}_{model_name}.json"
+            val_report = (
+                _load_matching_validation_report(val_path, dataset_name, model_name, seeds)
+                if reuse_validation
+                else None
+            )
+            if val_report is None:
+                val_report = run_validation_experiments(
+                    dataset_name,
+                    model_name,
+                    seeds=seeds,
+                    data_dir=data_dir,
+                )
+                _write_json(val_path, val_report)
+
+            test_report = run_test_experiments(
+                dataset_name,
+                model_name,
+                seeds=seeds,
+                data_dir=data_dir,
+                validation_report=val_report,
+                raw_scores_dir=raw_scores_dir,
+            )
+            _write_json(test_dir / f"{dataset_name}_{model_name}.json", test_report)
+            test_reports.append(test_report)
+
+    write_summary_tables(test_reports, test_dir)
+    return test_reports
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Run validation-only anomaly detector tuning."
+        description="Run validation tuning and/or held-out X_test anomaly detection benchmarks."
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["validation", "test", "all"],
+        default="validation",
+        help="Run validation tuning only, single held-out X_test evaluation, or full benchmark suite.",
     )
     parser.add_argument(
         "--dataset",
-        choices=["thyroid", "cardio", "creditcard"],
-        required=True,
+        choices=list(DATASET_ORDER),
+        default=None,
     )
     parser.add_argument(
         "--model",
         choices=sorted(SCORER_FACTORIES),
-        required=True,
+        default=None,
     )
     parser.add_argument(
         "--seeds",
@@ -149,32 +429,89 @@ def main():
     )
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument("--validation-dir", type=Path, default=Path("results/validation"))
+    parser.add_argument("--test-dir", type=Path, default=Path("results/test"))
+    parser.add_argument("--raw-scores-dir", type=Path, default=Path("results/raw_scores"))
+    parser.add_argument(
+        "--fresh-validation",
+        action="store_true",
+        help="Re-run validation grid search instead of reusing matching results/validation/*.json.",
+    )
 
     args = parser.parse_args()
+    seeds = tuple(args.seeds)
 
-    report = run_validation_experiments(
+    if args.mode == "all":
+        datasets = (args.dataset,) if args.dataset else DATASET_ORDER
+        models = (args.model,) if args.model else MODEL_ORDER
+        reports = run_all_benchmarks(
+            datasets=datasets,
+            models=models,
+            seeds=seeds,
+            data_dir=args.data_dir,
+            validation_dir=args.validation_dir,
+            test_dir=args.test_dir,
+            raw_scores_dir=args.raw_scores_dir,
+            reuse_validation=not args.fresh_validation,
+        )
+        print(f"Saved held-out test reports and summary tables to {args.test_dir}")
+        for report in reports:
+            mean = report["summary"]["mean"]
+            std = report["summary"]["std"]
+            print(
+                f"{report['dataset']:10s} | {report['model']:16s} | "
+                f"AP={mean['ap']:.4f}±{std['ap']:.4f} | "
+                f"AUC={mean['roc_auc']:.4f}±{std['roc_auc']:.4f} | "
+                f"P@n={mean['precision_at_n']:.4f}±{std['precision_at_n']:.4f}"
+            )
+        return
+
+    if not args.dataset or not args.model:
+        parser.error("--dataset and --model are required unless --mode all is used.")
+
+    if args.mode == "validation":
+        report = run_validation_experiments(
+            args.dataset,
+            args.model,
+            seeds=seeds,
+            data_dir=args.data_dir,
+        )
+        output = args.output or (args.validation_dir / f"{args.dataset}_{args.model}.json")
+        _write_json(output, report)
+        print(f"Saved validation results to {output}")
+        for seed, result in report["results_by_seed"].items():
+            print(
+                f"Seed {seed}: "
+                f"best={result['best_params']}, "
+                f"AP={result['best_validation']['ap']:.4f}"
+            )
+        return
+
+    val_path = args.validation_dir / f"{args.dataset}_{args.model}.json"
+    val_report = (
+        _load_matching_validation_report(val_path, args.dataset, args.model, seeds)
+        if not args.fresh_validation
+        else None
+    )
+    report = run_test_experiments(
         args.dataset,
         args.model,
-        seeds=tuple(args.seeds),
+        seeds=seeds,
         data_dir=args.data_dir,
+        validation_report=val_report,
+        raw_scores_dir=args.raw_scores_dir,
     )
-
-    output = args.output or (
-        Path("results/validation")
-        / f"{args.dataset}_{args.model}.json"
+    output = args.output or (args.test_dir / f"{args.dataset}_{args.model}.json")
+    _write_json(output, report)
+    mean = report["summary"]["mean"]
+    std = report["summary"]["std"]
+    print(f"Saved held-out test results to {output}")
+    print(
+        f"Test summary ({args.dataset} / {args.model}): "
+        f"AP={mean['ap']:.4f}±{std['ap']:.4f}, "
+        f"AUC={mean['roc_auc']:.4f}±{std['roc_auc']:.4f}, "
+        f"P@n={mean['precision_at_n']:.4f}±{std['precision_at_n']:.4f}"
     )
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, allow_nan=False)
-
-    print(f"Saved validation results to {output}")
-    for seed, result in report["results_by_seed"].items():
-        print(
-            f"Seed {seed}: "
-            f"best={result['best_params']}, "
-            f"AP={result['best_validation']['ap']:.4f}"
-        )
 
 
 if __name__ == "__main__":

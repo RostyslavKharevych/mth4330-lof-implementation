@@ -216,9 +216,19 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Streamlit
-.streamlit/secrets.toml
-
-# Ignore raw dataset files
+# Ignore raw & processed dataset files (keep directory READMEs)
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/README.md
+data/processed/*
+!data/processed/README.md
+*.csv
+!results/test/summary_table.csv
+*.mat
+*.npz
+
+# Ignore raw per-seed score archives
+results/raw_scores/
+
+# macOS metadata
+.DS_Store

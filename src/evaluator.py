@@ -1,3 +1,4 @@
+import time
 from typing import Any, Callable, Literal, Mapping
 
 import numpy as np
@@ -63,6 +64,30 @@ def make_lof_scorer(
     return _score
 
 
+def score_and_evaluate_model(
+    scorer: ScorerFn,
+    X_train: np.ndarray,
+    X_eval: np.ndarray,
+    y_eval: np.ndarray,
+) -> tuple[np.ndarray, dict[str, float], float]:
+    """
+    Score X_eval without passing y_eval, returning (scores, metrics, runtime_sec).
+    """
+    X_train_arr = np.asarray(X_train, dtype=np.float64)
+    X_eval_arr = np.asarray(X_eval, dtype=np.float64)
+    y_eval_arr = np.asarray(y_eval)
+
+    start = time.perf_counter()
+    scores = np.asarray(scorer(X_train_arr, X_eval_arr), dtype=np.float64)
+    runtime_sec = float(time.perf_counter() - start)
+
+    if scores.shape != (X_eval_arr.shape[0],):
+        raise ValueError(
+            f"Scorer must return 1D scores of shape ({X_eval_arr.shape[0]},), got {scores.shape}."
+        )
+    return scores, evaluate_scores(y_eval_arr, scores), runtime_sec
+
+
 def evaluate_model(
     scorer: ScorerFn,
     X_train: np.ndarray,
@@ -72,16 +97,21 @@ def evaluate_model(
     """
     Score X_eval without passing y_eval to the scorer, then compute evaluation metrics.
     """
-    X_train_arr = np.asarray(X_train, dtype=np.float64)
-    X_eval_arr = np.asarray(X_eval, dtype=np.float64)
-    y_eval_arr = np.asarray(y_eval)
+    _, metrics, _ = score_and_evaluate_model(scorer, X_train, X_eval, y_eval)
+    return metrics
 
-    scores = np.asarray(scorer(X_train_arr, X_eval_arr), dtype=np.float64)
-    if scores.shape != (X_eval_arr.shape[0],):
-        raise ValueError(
-            f"Scorer must return 1D scores of shape ({X_eval_arr.shape[0]},), got {scores.shape}."
-        )
-    return evaluate_scores(y_eval_arr, scores)
+
+def evaluate_split_with_scores(
+    scorer: ScorerFn,
+    split: DatasetSplit,
+    partition: Literal["val", "test"] = "val",
+) -> tuple[np.ndarray, dict[str, float], float]:
+    """Evaluate a scorer on a split partition, returning (scores, metrics, runtime_sec)."""
+    if partition == "val":
+        return score_and_evaluate_model(scorer, split.X_train, split.X_val, split.y_val)
+    if partition == "test":
+        return score_and_evaluate_model(scorer, split.X_train, split.X_test, split.y_test)
+    raise ValueError(f"partition must be 'val' or 'test', got '{partition}'.")
 
 
 def evaluate_split(
@@ -90,11 +120,8 @@ def evaluate_split(
     partition: Literal["val", "test"] = "val",
 ) -> dict[str, float]:
     """Evaluate a scorer on either the validation or test partition of a DatasetSplit."""
-    if partition == "val":
-        return evaluate_model(scorer, split.X_train, split.X_val, split.y_val)
-    if partition == "test":
-        return evaluate_model(scorer, split.X_train, split.X_test, split.y_test)
-    raise ValueError(f"partition must be 'val' or 'test', got '{partition}'.")
+    _, metrics, _ = evaluate_split_with_scores(scorer, split, partition=partition)
+    return metrics
 
 
 def evaluate_splits(

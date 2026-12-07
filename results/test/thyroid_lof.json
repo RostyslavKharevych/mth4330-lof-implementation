@@ -1,0 +1,115 @@
+{
+  "dataset": "thyroid",
+  "model": "lof",
+  "n_samples": 3772,
+  "n_features": 6,
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    1011
+  ],
+  "selection_metric": "ap",
+  "results_by_seed": {
+    "42": {
+      "best_params": {
+        "min_pts": 40
+      },
+      "validation_metrics": {
+        "ap": 0.6833748230651312,
+        "roc_auc": 0.9832427536231885,
+        "precision_at_n": 0.6111111111111112
+      },
+      "test_metrics": {
+        "ap": 0.5920810270725453,
+        "roc_auc": 0.966533180778032,
+        "precision_at_n": 0.5789473684210527
+      },
+      "runtime_sec": 0.015721166972070932,
+      "raw_scores_path": "results/raw_scores/thyroid_lof_seed42.npz"
+    },
+    "123": {
+      "best_params": {
+        "min_pts": 40
+      },
+      "validation_metrics": {
+        "ap": 0.5893064765624215,
+        "roc_auc": 0.9797705314009661,
+        "precision_at_n": 0.5555555555555556
+      },
+      "test_metrics": {
+        "ap": 0.6565197802039906,
+        "roc_auc": 0.9821224256292906,
+        "precision_at_n": 0.5789473684210527
+      },
+      "runtime_sec": 0.01443308312445879,
+      "raw_scores_path": "results/raw_scores/thyroid_lof_seed123.npz"
+    },
+    "456": {
+      "best_params": {
+        "min_pts": 50
+      },
+      "validation_metrics": {
+        "ap": 0.5156382565301434,
+        "roc_auc": 0.9809027777777778,
+        "precision_at_n": 0.3888888888888889
+      },
+      "test_metrics": {
+        "ap": 0.413220032057249,
+        "roc_auc": 0.9648169336384439,
+        "precision_at_n": 0.3684210526315789
+      },
+      "runtime_sec": 0.014186582993716002,
+      "raw_scores_path": "results/raw_scores/thyroid_lof_seed456.npz"
+    },
+    "789": {
+      "best_params": {
+        "min_pts": 50
+      },
+      "validation_metrics": {
+        "ap": 0.6380990056565,
+        "roc_auc": 0.9801479468599034,
+        "precision_at_n": 0.5555555555555556
+      },
+      "test_metrics": {
+        "ap": 0.3327414656689646,
+        "roc_auc": 0.9575943935926773,
+        "precision_at_n": 0.42105263157894735
+      },
+      "runtime_sec": 0.014386957976967096,
+      "raw_scores_path": "results/raw_scores/thyroid_lof_seed789.npz"
+    },
+    "1011": {
+      "best_params": {
+        "min_pts": 50
+      },
+      "validation_metrics": {
+        "ap": 0.5081777708187697,
+        "roc_auc": 0.9742602657004831,
+        "precision_at_n": 0.4444444444444444
+      },
+      "test_metrics": {
+        "ap": 0.40798078800129484,
+        "roc_auc": 0.9679633867276888,
+        "precision_at_n": 0.42105263157894735
+      },
+      "runtime_sec": 0.014924000017344952,
+      "raw_scores_path": "results/raw_scores/thyroid_lof_seed1011.npz"
+    }
+  },
+  "summary": {
+    "mean": {
+      "ap": 0.4805086186008089,
+      "roc_auc": 0.9678060640732266,
+      "precision_at_n": 0.47368421052631576,
+      "runtime_sec": 0.014730358216911554
+    },
+    "std": {
+      "ap": 0.12251653187808603,
+      "roc_auc": 0.00799770348617911,
+      "precision_at_n": 0.08806947647727113,
+      "runtime_sec": 0.0005515771632190093
+    }
+  }
+}

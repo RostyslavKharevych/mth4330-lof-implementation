@@ -1,0 +1,115 @@
+{
+  "dataset": "creditcard",
+  "model": "pca",
+  "n_samples": 20000,
+  "n_features": 29,
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    1011
+  ],
+  "selection_metric": "ap",
+  "results_by_seed": {
+    "42": {
+      "best_params": {
+        "n_components": 2
+      },
+      "validation_metrics": {
+        "ap": 0.20897151858776303,
+        "roc_auc": 0.8863409796503875,
+        "precision_at_n": 0.2828282828282828
+      },
+      "test_metrics": {
+        "ap": 0.15809154471675207,
+        "roc_auc": 0.861868324982479,
+        "precision_at_n": 0.23469387755102042
+      },
+      "runtime_sec": 0.008186666760593653,
+      "raw_scores_path": "results/raw_scores/creditcard_pca_seed42.npz"
+    },
+    "123": {
+      "best_params": {
+        "n_components": 2
+      },
+      "validation_metrics": {
+        "ap": 0.1962510273618342,
+        "roc_auc": 0.8764574739965666,
+        "precision_at_n": 0.29292929292929293
+      },
+      "test_metrics": {
+        "ap": 0.1970574864348783,
+        "roc_auc": 0.8854067511166435,
+        "precision_at_n": 0.2755102040816326
+      },
+      "runtime_sec": 0.004858125001192093,
+      "raw_scores_path": "results/raw_scores/creditcard_pca_seed123.npz"
+    },
+    "456": {
+      "best_params": {
+        "n_components": 2
+      },
+      "validation_metrics": {
+        "ap": 0.24057521773682533,
+        "roc_auc": 0.8864606324333936,
+        "precision_at_n": 0.336734693877551
+      },
+      "test_metrics": {
+        "ap": 0.25986401864167624,
+        "roc_auc": 0.8996346443154953,
+        "precision_at_n": 0.2727272727272727
+      },
+      "runtime_sec": 0.004819500260055065,
+      "raw_scores_path": "results/raw_scores/creditcard_pca_seed456.npz"
+    },
+    "789": {
+      "best_params": {
+        "n_components": 1
+      },
+      "validation_metrics": {
+        "ap": 0.1961208226221968,
+        "roc_auc": 0.8735237816295149,
+        "precision_at_n": 0.2755102040816326
+      },
+      "test_metrics": {
+        "ap": 0.2141485641528199,
+        "roc_auc": 0.904313579268719,
+        "precision_at_n": 0.2727272727272727
+      },
+      "runtime_sec": 0.0050078751519322395,
+      "raw_scores_path": "results/raw_scores/creditcard_pca_seed789.npz"
+    },
+    "1011": {
+      "best_params": {
+        "n_components": 2
+      },
+      "validation_metrics": {
+        "ap": 0.20154593999333417,
+        "roc_auc": 0.8923498153746378,
+        "precision_at_n": 0.25510204081632654
+      },
+      "test_metrics": {
+        "ap": 0.19122205889113328,
+        "roc_auc": 0.8890753212721938,
+        "precision_at_n": 0.26262626262626265
+      },
+      "runtime_sec": 0.00481945788487792,
+      "raw_scores_path": "results/raw_scores/creditcard_pca_seed1011.npz"
+    }
+  },
+  "summary": {
+    "mean": {
+      "ap": 0.20407673456745196,
+      "roc_auc": 0.8880597241911061,
+      "precision_at_n": 0.26365697794269216,
+      "runtime_sec": 0.005538325011730194
+    },
+    "std": {
+      "ap": 0.03329508381809477,
+      "roc_auc": 0.014779889558725693,
+      "precision_at_n": 0.015132501599014076,
+      "runtime_sec": 0.0013259896000013364
+    }
+  }
+}
