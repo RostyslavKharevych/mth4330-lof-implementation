@@ -68,7 +68,7 @@ def test_parameter_grids():
 
     assert runner.build_parameter_grid(
         "pca", "cardio", 21
-    ) == {"n_components": [1, 2, 5, 10, 15, 20]}
+    ) == {"n_components": [1, 2, 5, 10, 15]}
 
     assert runner.build_parameter_grid(
         "pca", "creditcard", 29
