@@ -26,58 +26,58 @@
         "roc_auc": 0.873407917383821,
         "precision_at_n": 0.34285714285714286
       },
-      "runtime_sec": 0.0006772908382117748,
+      "runtime_sec": 0.0006442909361794591,
       "raw_scores_path": "results/raw_scores/cardio_pca_seed42.npz"
     },
     "123": {
       "best_params": {
-        "n_components": 20
+        "n_components": 2
       },
       "validation_metrics": {
-        "ap": 0.6410436871530732,
-        "roc_auc": 0.9401812688821753,
-        "precision_at_n": 0.6571428571428571
+        "ap": 0.471948377655389,
+        "roc_auc": 0.8830384117393181,
+        "precision_at_n": 0.45714285714285713
       },
       "test_metrics": {
-        "ap": 0.7234828396867709,
-        "roc_auc": 0.9411359724612737,
-        "precision_at_n": 0.6571428571428571
+        "ap": 0.4774885778985093,
+        "roc_auc": 0.899827882960413,
+        "precision_at_n": 0.42857142857142855
       },
-      "runtime_sec": 0.0005550412461161613,
+      "runtime_sec": 0.0006965840002521873,
       "raw_scores_path": "results/raw_scores/cardio_pca_seed123.npz"
     },
     "456": {
       "best_params": {
-        "n_components": 20
+        "n_components": 2
       },
       "validation_metrics": {
-        "ap": 0.7704212153935639,
-        "roc_auc": 0.96909797151489,
-        "precision_at_n": 0.7428571428571429
+        "ap": 0.5448902139806626,
+        "roc_auc": 0.9104013810962451,
+        "precision_at_n": 0.5428571428571428
       },
       "test_metrics": {
-        "ap": 0.6418943105569587,
-        "roc_auc": 0.9497418244406196,
-        "precision_at_n": 0.5714285714285714
+        "ap": 0.41800841080487616,
+        "roc_auc": 0.9028399311531843,
+        "precision_at_n": 0.4
       },
-      "runtime_sec": 0.0006157499738037586,
+      "runtime_sec": 0.00045658403541892767,
       "raw_scores_path": "results/raw_scores/cardio_pca_seed456.npz"
     },
     "789": {
       "best_params": {
-        "n_components": 20
+        "n_components": 2
       },
       "validation_metrics": {
-        "ap": 0.5639364638724317,
-        "roc_auc": 0.9261976694000862,
-        "precision_at_n": 0.4857142857142857
+        "ap": 0.5037013789445594,
+        "roc_auc": 0.8920155373327578,
+        "precision_at_n": 0.5142857142857142
       },
       "test_metrics": {
-        "ap": 0.4023886644586665,
-        "roc_auc": 0.8839070567986231,
-        "precision_at_n": 0.4857142857142857
+        "ap": 0.48858723779768204,
+        "roc_auc": 0.8783993115318416,
+        "precision_at_n": 0.45714285714285713
       },
-      "runtime_sec": 0.0005574580281972885,
+      "runtime_sec": 0.0004261250142008066,
       "raw_scores_path": "results/raw_scores/cardio_pca_seed789.npz"
     },
     "1011": {
@@ -94,22 +94,22 @@
         "roc_auc": 0.901118760757315,
         "precision_at_n": 0.37142857142857144
       },
-      "runtime_sec": 0.0006125420331954956,
+      "runtime_sec": 0.0006387500325217843,
       "raw_scores_path": "results/raw_scores/cardio_pca_seed1011.npz"
     }
   },
   "summary": {
     "mean": {
-      "ap": 0.5355462192397674,
-      "roc_auc": 0.9098623063683305,
-      "precision_at_n": 0.48571428571428565,
-      "runtime_sec": 0.0006036164239048957
+      "ap": 0.45880990159950175,
+      "roc_auc": 0.8911187607573149,
+      "precision_at_n": 0.39999999999999997,
+      "runtime_sec": 0.000572466803714633
     },
     "std": {
-      "ap": 0.124382571473022,
-      "roc_auc": 0.030487588290589892,
-      "precision_at_n": 0.11849395059044411,
-      "runtime_sec": 4.5044320950205294e-05
+      "ap": 0.024260074389833373,
+      "roc_auc": 0.012559402904575776,
+      "precision_at_n": 0.04040610178208842,
+      "runtime_sec": 0.00010936360111824512
     }
   }
 }

@@ -32,7 +32,7 @@ SCORER_FACTORIES = {
 
 PCA_GRIDS = {
     "thyroid": [1, 2, 3, 4, 5],
-    "cardio": [1, 2, 5, 10, 15, 20],
+    "cardio": [1, 2, 5, 10, 15],
     "creditcard": [1, 2, 5, 10, 15, 20, 25],
 }
 
