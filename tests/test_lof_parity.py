@@ -11,9 +11,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from src.evaluator import make_lof_scorer
 from src.model.distances import pairwise_euclidean_distances
 from src.model.lrd import calculate_lrd_loops, calculate_lrd_vectorized
-from src.model.lof import calculate_lof_iterative, calculate_lof_vectorized
+from src.model.lof import InductiveLOF, calculate_lof_iterative, calculate_lof_vectorized
 from src.model.neighborhoods import calculate_minpts_neighborhoods
 from src.model.reachability import calculate_reachability_distances
 
@@ -342,3 +343,164 @@ def test_upstream_pipeline_parity_with_sklearn(min_pts: int) -> None:
     assert float(pearsonr(lof_scores, sklearn_lof).statistic) >= 0.999
     assert float(spearmanr(lof_scores, sklearn_lof).statistic) >= 0.999
     assert np.min(lof_scores[outlier_mask]) > np.median(lof_scores[inlier_mask])
+
+
+def test_inductive_hand_calculated_exact_3_0() -> None:
+    """
+    Professor You's exact hand-calculated inductive LOF test case:
+    Unscaled X_train = [[0.0], [1.0], [3.0], [7.0]], k = 2, X_test = [[15.0]] -> 3.0.
+    """
+    X_train = np.array([[0.0], [1.0], [3.0], [7.0]], dtype=np.float64)
+    X_test = np.array([[15.0]], dtype=np.float64)
+
+    # Exact unsmoothed formula (epsilon=0.0) matches 3.0 to machine precision
+    exact_score = InductiveLOF(min_pts=2, epsilon=0.0).fit(X_train).score_samples(X_test)
+    assert exact_score.shape == (1,)
+    assert abs(float(exact_score[0]) - 3.0) <= 1e-12
+
+    # With epsilon=1e-10 stabilizer, matches -sklearn.score_samples to <= 1e-12 and 3.0 to <= 1e-10
+    stabilized_score = make_lof_scorer(min_pts=2, novelty=True)(X_train, X_test)
+    sk_model = LocalOutlierFactor(n_neighbors=2, metric="euclidean", novelty=True).fit(X_train)
+    sk_score = -sk_model.score_samples(X_test)
+    assert abs(float(stabilized_score[0]) - float(sk_score[0])) <= 1e-12
+    assert abs(float(stabilized_score[0]) - 3.0) <= 1e-10
+
+
+@pytest.mark.parametrize("min_pts", [5, 10, 20])
+def test_inductive_novelty_parity_with_sklearn(min_pts: int) -> None:
+    """
+    Verify inductive (novelty=True) LOF matches -sklearn.score_samples within <= 1e-10
+    on tie-free varying-density splits across min_pts in {5, 10, 20}, including chunking.
+    """
+    rng = np.random.default_rng(100 + min_pts)
+    X_train = np.vstack(
+        [
+            rng.normal(loc=(0.0, 0.0), scale=0.15, size=(60, 2)),
+            rng.normal(loc=(15.0, 15.0), scale=2.5, size=(60, 2)),
+        ]
+    )
+    X_eval_inliers = np.vstack(
+        [
+            rng.normal(loc=(0.0, 0.0), scale=0.15, size=(25, 2)),
+            rng.normal(loc=(15.0, 15.0), scale=2.5, size=(25, 2)),
+        ]
+    )
+    X_eval_outliers = np.array(
+        [
+            [1.6, 1.4],
+            [-1.5, 1.3],
+            [1.8, -1.2],
+            [27.5, 26.0],
+            [-7.5, 19.0],
+        ],
+        dtype=np.float64,
+    )
+    X_eval = np.vstack([X_eval_inliers, X_eval_outliers])
+
+    our_scores = make_lof_scorer(min_pts=min_pts, novelty=True)(X_train, X_eval)
+    chunked_scores = make_lof_scorer(
+        min_pts=min_pts, novelty=True, max_chunk_bytes=256
+    )(X_train, X_eval)
+
+    sk_model = LocalOutlierFactor(
+        n_neighbors=min_pts, metric="euclidean", novelty=True
+    ).fit(X_train)
+    sklearn_scores = -sk_model.score_samples(X_eval)
+
+    assert np.allclose(our_scores, chunked_scores, atol=1e-12, rtol=0.0)
+    assert float(np.max(np.abs(our_scores - sklearn_scores))) <= 1e-10
+    assert float(pearsonr(our_scores, sklearn_scores).statistic) >= 0.999
+    assert float(spearmanr(our_scores, sklearn_scores).statistic) >= 0.999
+    assert np.min(our_scores[-len(X_eval_outliers):]) > np.median(our_scores[:-len(X_eval_outliers)])
+
+
+def test_inductive_boundary_ties_handling() -> None:
+    """
+    Verify inductive scoring includes all boundary-tied training neighbors (|N_k(p)| > k),
+    remains permutation-invariant, and achieves high correlation & outlier ranking vs sklearn.
+    """
+    # Part 1: Explicit hand-verified boundary-tie neighbor expansion & permutation invariance
+    X_train = np.array(
+        [
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [-2.0, 0.0],
+            [0.0, -2.0],
+            [2.0, 0.0],
+            [0.0, 2.0],
+            [10.0, 10.0],
+            [11.0, 10.0],
+            [10.0, 11.0],
+        ],
+        dtype=np.float64,
+    )
+    min_pts_tied = 3
+    X_eval = np.array(
+        [
+            [0.0, 0.0],
+            [0.5, 0.5],
+            [10.5, 10.5],
+            [25.0, 25.0],
+        ],
+        dtype=np.float64,
+    )
+
+    model = InductiveLOF(min_pts=min_pts_tied).fit(X_train)
+    scores = model.score_samples(X_eval)
+
+    # Permuting X_train order must produce identical scores
+    perm = np.array([4, 0, 8, 2, 6, 1, 5, 3, 7])
+    perm_scores = InductiveLOF(min_pts=min_pts_tied).fit(X_train[perm]).score_samples(X_eval)
+    assert np.allclose(scores, perm_scores, atol=1e-12, rtol=0.0)
+
+    # Hand-verify tie-inclusive neighbor count for (0, 0): 2 at d=1.0 + 4 at d=2.0 = 6 > min_pts=3
+    D0 = np.linalg.norm(X_train - X_eval[0], axis=1)
+    kdist0 = np.sort(D0)[min_pts_tied - 1]
+    assert kdist0 == pytest.approx(2.0)
+    tied_mask = D0 <= kdist0
+    assert int(np.sum(tied_mask)) == 6
+    reach0 = np.maximum(D0[tied_mask], model.kdist_train_[tied_mask])
+    expected_lrd0 = 1.0 / (float(np.mean(reach0)) + 1e-10)
+    expected_lof0 = float(np.sum(model.lrd_train_[tied_mask])) / (6.0 * expected_lrd0)
+    assert scores[0] == pytest.approx(expected_lof0, abs=1e-12)
+    assert float(scores[-1]) > float(np.max(scores[:-1]))
+
+    # Part 2: Larger tied lattice + sparse cluster correlation & outlier detection vs sklearn
+    rng = np.random.default_rng(19)
+    gx, gy = np.meshgrid(np.arange(6, dtype=float), np.arange(6, dtype=float))
+    X_lat_train = np.vstack([np.column_stack([gx.ravel(), gy.ravel()]), rng.normal(loc=(20.0, 20.0), scale=2.0, size=(35, 2))])
+    X_lat_eval = np.vstack(
+        [
+            np.column_stack([gx.ravel(), gy.ravel()])[:12],
+            rng.normal(loc=(20.0, 20.0), scale=2.0, size=(12, 2)),
+            np.array([[8.0, 8.0], [-3.5, 2.5], [30.0, 30.0]], dtype=np.float64),
+        ]
+    )
+    lat_scores = make_lof_scorer(min_pts=4, novelty=True)(X_lat_train, X_lat_eval)
+    sk_lat = LocalOutlierFactor(n_neighbors=4, metric="euclidean", novelty=True).fit(X_lat_train)
+    sk_lat_scores = -sk_lat.score_samples(X_lat_eval)
+
+    assert float(pearsonr(lat_scores, sk_lat_scores).statistic) >= 0.999
+    assert set(np.argsort(lat_scores)[-3:]) == {len(X_lat_eval) - 3, len(X_lat_eval) - 2, len(X_lat_eval) - 1}
+
+
+def test_inductive_duplicate_points_yields_lof_one() -> None:
+    """
+    When X_eval coincides with > min_pts identical X_train points, kdist=0 and
+    reach_dist=0; epsilon=1e-10 must prevent division by zero and return LOF == 1.0.
+    """
+    min_pts = 4
+    n_duplicates = 7
+    rng = np.random.default_rng(77)
+    X_train = np.vstack(
+        [
+            np.tile([0.0, 0.0], (n_duplicates, 1)),
+            rng.normal(loc=(10.0, 10.0), scale=0.5, size=(20, 2)),
+        ]
+    )
+    X_eval = np.array([[0.0, 0.0], [10.0, 10.0], [25.0, 25.0]], dtype=np.float64)
+
+    scores = make_lof_scorer(min_pts=min_pts, novelty=True, epsilon=1e-10)(X_train, X_eval)
+    assert np.all(np.isfinite(scores))
+    assert scores[0] == pytest.approx(1.0, abs=1e-12)
+    assert scores[2] > scores[0]

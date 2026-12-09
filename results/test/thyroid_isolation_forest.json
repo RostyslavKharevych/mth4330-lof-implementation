@@ -3,6 +3,8 @@
   "model": "isolation_forest",
   "n_samples": 3772,
   "n_features": 6,
+  "n_test": 755,
+  "n_test_anomalies": 19,
   "seeds": [
     42,
     123,
@@ -17,104 +19,126 @@
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 755,
+      "n_test_anomalies": 19,
       "validation_metrics": {
         "ap": 0.6948312518375701,
         "roc_auc": 0.9897342995169082,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.6666666666666666
       },
       "test_metrics": {
         "ap": 0.6468198473434212,
         "roc_auc": 0.9791189931350115,
+        "precision_at_1pct": 0.875,
         "precision_at_n": 0.631578947368421
       },
-      "runtime_sec": 0.07624974986538291,
-      "raw_scores_path": "results/raw_scores/thyroid_isolation_forest_seed42.npz"
+      "runtime_sec": 0.1105381001252681,
+      "raw_scores_path": "results\\raw_scores\\thyroid_isolation_forest_seed42.npz"
     },
     "123": {
       "best_params": {
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 755,
+      "n_test_anomalies": 19,
       "validation_metrics": {
         "ap": 0.65783741398242,
         "roc_auc": 0.984224033816425,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.6666666666666666
       },
       "test_metrics": {
         "ap": 0.6426073225793913,
         "roc_auc": 0.9849828375286042,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5789473684210527
       },
-      "runtime_sec": 0.07670391676947474,
-      "raw_scores_path": "results/raw_scores/thyroid_isolation_forest_seed123.npz"
+      "runtime_sec": 0.10938989999704063,
+      "raw_scores_path": "results\\raw_scores\\thyroid_isolation_forest_seed123.npz"
     },
     "456": {
       "best_params": {
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 755,
+      "n_test_anomalies": 19,
       "validation_metrics": {
         "ap": 0.7748810799623493,
         "roc_auc": 0.9913949275362318,
+        "precision_at_1pct": 0.875,
         "precision_at_n": 0.7222222222222222
       },
       "test_metrics": {
         "ap": 0.5968190666552137,
         "roc_auc": 0.982479977116705,
+        "precision_at_1pct": 0.625,
         "precision_at_n": 0.5789473684210527
       },
-      "runtime_sec": 0.07754991576075554,
-      "raw_scores_path": "results/raw_scores/thyroid_isolation_forest_seed456.npz"
+      "runtime_sec": 0.11467060004360974,
+      "raw_scores_path": "results\\raw_scores\\thyroid_isolation_forest_seed456.npz"
     },
     "789": {
       "best_params": {
         "max_samples": 256,
         "n_estimators": 100
       },
+      "n_test": 755,
+      "n_test_anomalies": 19,
       "validation_metrics": {
         "ap": 0.746625288291955,
         "roc_auc": 0.9902626811594204,
+        "precision_at_1pct": 0.875,
         "precision_at_n": 0.6666666666666666
       },
       "test_metrics": {
         "ap": 0.4061779640728045,
         "roc_auc": 0.9723970251716246,
+        "precision_at_1pct": 0.5,
         "precision_at_n": 0.42105263157894735
       },
-      "runtime_sec": 0.04005841724574566,
-      "raw_scores_path": "results/raw_scores/thyroid_isolation_forest_seed789.npz"
+      "runtime_sec": 0.05942369997501373,
+      "raw_scores_path": "results\\raw_scores\\thyroid_isolation_forest_seed789.npz"
     },
     "1011": {
       "best_params": {
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 755,
+      "n_test_anomalies": 19,
       "validation_metrics": {
         "ap": 0.6749004490331512,
         "roc_auc": 0.9856582125603865,
+        "precision_at_1pct": 0.625,
         "precision_at_n": 0.6111111111111112
       },
       "test_metrics": {
         "ap": 0.6334084267680355,
         "roc_auc": 0.9826229977116704,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5789473684210527
       },
-      "runtime_sec": 0.07713941670954227,
-      "raw_scores_path": "results/raw_scores/thyroid_isolation_forest_seed1011.npz"
+      "runtime_sec": 0.11216210015118122,
+      "raw_scores_path": "results\\raw_scores\\thyroid_isolation_forest_seed1011.npz"
     }
   },
   "summary": {
     "mean": {
       "ap": 0.5851665254837732,
       "roc_auc": 0.9803203661327231,
+      "precision_at_1pct": 0.7,
       "precision_at_n": 0.5578947368421052,
-      "runtime_sec": 0.06954028327018022
+      "runtime_sec": 0.10123688005842268
     },
     "std": {
       "ap": 0.09121463165364434,
       "roc_auc": 0.00438012101141877,
+      "precision_at_1pct": 0.1274754878398196,
       "precision_at_n": 0.0713929471907923,
-      "runtime_sec": 0.01474731197778344
+      "runtime_sec": 0.020981666874939204
     }
   }
 }

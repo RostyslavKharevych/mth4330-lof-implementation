@@ -32,7 +32,7 @@ SCORER_FACTORIES = {
 
 PCA_GRIDS = {
     "thyroid": [1, 2, 3, 4, 5],
-    "cardio": [1, 2, 5, 10, 15],
+    "cardio": [1, 2, 4, 6, 8, 12, 15],
     "creditcard": [1, 2, 5, 10, 15, 20, 25],
 }
 
@@ -74,21 +74,21 @@ def _load_dataset_and_splits(
     seeds: Sequence[int] = DEFAULT_SEEDS,
     data_dir: Optional[Path | str] = None,
 ) -> tuple[np.ndarray, np.ndarray, dict[int, DatasetSplit]]:
-    """Load dataset with fixed creditcard subsampling and build standardized 60/20/20 splits."""
-    loader_kwargs: dict[str, Any] = {}
-    if dataset_name == "creditcard":
-        loader_kwargs = {
-            "n_samples": 20_000,
-            "random_state": 42,
-        }
+    """
+    Load dataset and build standardized 60/20/20 splits.
 
-    X, y = load_dataset(
-        dataset_name,
-        data_dir=data_dir,
-        **loader_kwargs,
-    )
+    For Credit Card, splits the full 284,807-row dataset first so validation and
+    test partitions retain the natural ~0.17% fraud rate, then subsamples only
+    X_train to 12,000 rows per seed before fitting StandardScaler strictly on X_train.
+    """
+    X, y = load_dataset(dataset_name, data_dir=data_dir)
+    max_train_samples = 12_000 if dataset_name == "creditcard" else None
     splits = generate_preprocessed_splits(
-        X, y, seeds=seeds, scale=True
+        X,
+        y,
+        seeds=seeds,
+        scale=True,
+        max_train_samples=max_train_samples,
     )
     return X, y, splits
 
@@ -157,7 +157,7 @@ def _aggregate_test_summary(
     results_by_seed: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, dict[str, float]]:
     """Compute mean and std across seeds for test metrics and wall-clock runtime."""
-    metric_keys = ("ap", "roc_auc", "precision_at_n")
+    metric_keys = ("ap", "roc_auc", "precision_at_1pct", "precision_at_n")
     summary_values: dict[str, list[float]] = {
         **{k: [] for k in metric_keys},
         "runtime_sec": [],
@@ -246,17 +246,22 @@ def run_test_experiments(
 
         results_by_seed[seed_key] = {
             "best_params": best_params,
+            "n_test": int(len(split.y_test)),
+            "n_test_anomalies": int(np.sum(split.y_test == 1)),
             "validation_metrics": val_metrics,
             "test_metrics": test_metrics,
             "runtime_sec": runtime_sec,
             "raw_scores_path": str(raw_path),
         }
 
+    first_seed_entry = next(iter(results_by_seed.values()))
     return {
         "dataset": dataset_name,
         "model": model_name,
         "n_samples": int(X.shape[0]),
         "n_features": int(X.shape[1]),
+        "n_test": int(first_seed_entry["n_test"]),
+        "n_test_anomalies": int(first_seed_entry["n_test_anomalies"]),
         "seeds": list(splits.keys()),
         "selection_metric": "ap",
         "results_by_seed": results_by_seed,
@@ -280,10 +285,14 @@ def write_summary_tables(
         "model",
         "n_samples",
         "n_features",
+        "n_test",
+        "n_test_anomalies",
         "ap_mean",
         "ap_std",
         "roc_auc_mean",
         "roc_auc_std",
+        "precision_at_1pct_mean",
+        "precision_at_1pct_std",
         "precision_at_n_mean",
         "precision_at_n_std",
         "runtime_sec_mean",
@@ -301,10 +310,14 @@ def write_summary_tables(
                 "model": report["model"],
                 "n_samples": report["n_samples"],
                 "n_features": report["n_features"],
+                "n_test": report["n_test"],
+                "n_test_anomalies": report["n_test_anomalies"],
                 "ap_mean": f"{mean['ap']:.6f}",
                 "ap_std": f"{std['ap']:.6f}",
                 "roc_auc_mean": f"{mean['roc_auc']:.6f}",
                 "roc_auc_std": f"{std['roc_auc']:.6f}",
+                "precision_at_1pct_mean": f"{mean['precision_at_1pct']:.6f}",
+                "precision_at_1pct_std": f"{std['precision_at_1pct']:.6f}",
                 "precision_at_n_mean": f"{mean['precision_at_n']:.6f}",
                 "precision_at_n_std": f"{std['precision_at_n']:.6f}",
                 "runtime_sec_mean": f"{mean['runtime_sec']:.6f}",
@@ -314,16 +327,18 @@ def write_summary_tables(
     md_lines = [
         "# Held-Out Test Benchmark Summary (5 Seeds, Mean ± Std)",
         "",
-        "| Dataset | Model | n | d | AP | ROC-AUC | Precision@n | Test Runtime (s) |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Dataset | Model | n | d | n_test | n_test_anomalies | AP | ROC-AUC | Precision@1% | Precision@n | Test Runtime (s) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for report in reports:
         mean = report["summary"]["mean"]
         std = report["summary"]["std"]
         md_lines.append(
             f"| {report['dataset']} | {report['model']} | {report['n_samples']} | {report['n_features']} "
+            f"| {report['n_test']} | {report['n_test_anomalies']} "
             f"| {mean['ap']:.4f} ± {std['ap']:.4f} "
             f"| {mean['roc_auc']:.4f} ± {std['roc_auc']:.4f} "
+            f"| {mean['precision_at_1pct']:.4f} ± {std['precision_at_1pct']:.4f} "
             f"| {mean['precision_at_n']:.4f} ± {std['precision_at_n']:.4f} "
             f"| {mean['runtime_sec']:.4f} ± {std['runtime_sec']:.4f} |"
         )
@@ -462,6 +477,7 @@ def main():
                 f"{report['dataset']:10s} | {report['model']:16s} | "
                 f"AP={mean['ap']:.4f}±{std['ap']:.4f} | "
                 f"AUC={mean['roc_auc']:.4f}±{std['roc_auc']:.4f} | "
+                f"P@1%={mean['precision_at_1pct']:.4f}±{std['precision_at_1pct']:.4f} | "
                 f"P@n={mean['precision_at_n']:.4f}±{std['precision_at_n']:.4f}"
             )
         return
@@ -510,6 +526,7 @@ def main():
         f"Test summary ({args.dataset} / {args.model}): "
         f"AP={mean['ap']:.4f}±{std['ap']:.4f}, "
         f"AUC={mean['roc_auc']:.4f}±{std['roc_auc']:.4f}, "
+        f"P@1%={mean['precision_at_1pct']:.4f}±{std['precision_at_1pct']:.4f}, "
         f"P@n={mean['precision_at_n']:.4f}±{std['precision_at_n']:.4f}"
     )
 

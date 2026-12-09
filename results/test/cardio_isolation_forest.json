@@ -3,6 +3,8 @@
   "model": "isolation_forest",
   "n_samples": 1831,
   "n_features": 21,
+  "n_test": 367,
+  "n_test_anomalies": 35,
   "seeds": [
     42,
     123,
@@ -17,104 +19,126 @@
         "max_samples": 256,
         "n_estimators": 100
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6411662875957945,
         "roc_auc": 0.9478636167457919,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5142857142857142
       },
       "test_metrics": {
         "ap": 0.6309740313782192,
         "roc_auc": 0.9419965576592082,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5714285714285714
       },
-      "runtime_sec": 0.04128391668200493,
-      "raw_scores_path": "results/raw_scores/cardio_isolation_forest_seed42.npz"
+      "runtime_sec": 0.06321629998274148,
+      "raw_scores_path": "results\\raw_scores\\cardio_isolation_forest_seed42.npz"
     },
     "123": {
       "best_params": {
         "max_samples": 256,
         "n_estimators": 100
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6000630883735067,
         "roc_auc": 0.9201553733275788,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.4857142857142857
       },
       "test_metrics": {
         "ap": 0.6731798110102422,
         "roc_auc": 0.9407917383820998,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5714285714285714
       },
-      "runtime_sec": 0.044199041090905666,
-      "raw_scores_path": "results/raw_scores/cardio_isolation_forest_seed123.npz"
+      "runtime_sec": 0.059491599909961224,
+      "raw_scores_path": "results\\raw_scores\\cardio_isolation_forest_seed123.npz"
     },
     "456": {
       "best_params": {
         "max_samples": 256,
         "n_estimators": 100
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.7742811714242227,
         "roc_auc": 0.9673716012084592,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.6571428571428571
       },
       "test_metrics": {
         "ap": 0.7019530165616947,
         "roc_auc": 0.9550774526678142,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.6
       },
-      "runtime_sec": 0.052834208123385906,
-      "raw_scores_path": "results/raw_scores/cardio_isolation_forest_seed456.npz"
+      "runtime_sec": 0.05281680007465184,
+      "raw_scores_path": "results\\raw_scores\\cardio_isolation_forest_seed456.npz"
     },
     "789": {
       "best_params": {
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6194718628570571,
         "roc_auc": 0.9283556322831247,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5714285714285714
       },
       "test_metrics": {
         "ap": 0.684020820898903,
         "roc_auc": 0.9401893287435457,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.6285714285714286
       },
-      "runtime_sec": 0.08250316604971886,
-      "raw_scores_path": "results/raw_scores/cardio_isolation_forest_seed789.npz"
+      "runtime_sec": 0.10580849996767938,
+      "raw_scores_path": "results\\raw_scores\\cardio_isolation_forest_seed789.npz"
     },
     "1011": {
       "best_params": {
         "max_samples": 128,
         "n_estimators": 200
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6620805312109861,
         "roc_auc": 0.9373327578765646,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5142857142857142
       },
       "test_metrics": {
         "ap": 0.624984922144366,
         "roc_auc": 0.9251290877796902,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.4857142857142857
       },
-      "runtime_sec": 0.07699379092082381,
-      "raw_scores_path": "results/raw_scores/cardio_isolation_forest_seed1011.npz"
+      "runtime_sec": 0.1044618000742048,
+      "raw_scores_path": "results\\raw_scores\\cardio_isolation_forest_seed1011.npz"
     }
   },
   "summary": {
     "mean": {
       "ap": 0.663022520398685,
       "roc_auc": 0.9406368330464716,
+      "precision_at_1pct": 1.0,
       "precision_at_n": 0.5714285714285714,
-      "runtime_sec": 0.05956282457336783
+      "runtime_sec": 0.07715900000184775
     },
     "std": {
       "ap": 0.030111948583295283,
       "roc_auc": 0.009498365807804115,
+      "precision_at_1pct": 0.0,
       "precision_at_n": 0.047809144373375745,
-      "runtime_sec": 0.01700315530003539
+      "runtime_sec": 0.02308815864121018
     }
   }
 }

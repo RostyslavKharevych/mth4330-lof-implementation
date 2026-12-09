@@ -68,7 +68,7 @@ def test_parameter_grids():
 
     assert runner.build_parameter_grid(
         "pca", "cardio", 21
-    ) == {"n_components": [1, 2, 5, 10, 15]}
+    ) == {"n_components": [1, 2, 4, 6, 8, 12, 15]}
 
     assert runner.build_parameter_grid(
         "pca", "creditcard", 29
@@ -139,13 +139,17 @@ def test_run_test_experiments_and_summary_tables(monkeypatch, tmp_path):
 
     assert test_report["dataset"] == "thyroid"
     assert test_report["model"] == "knn"
+    assert test_report["n_test"] == 60
+    assert test_report["n_test_anomalies"] == 12
     assert set(test_report["results_by_seed"]) == {"42", "123"}
     assert set(test_report["summary"]) == {"mean", "std"}
 
     for seed in ("42", "123"):
         entry = test_report["results_by_seed"][seed]
         assert entry["runtime_sec"] >= 0.0
-        assert set(entry["test_metrics"]) == {"ap", "roc_auc", "precision_at_n"}
+        assert entry["n_test"] == 60
+        assert entry["n_test_anomalies"] == 12
+        assert set(entry["test_metrics"]) == {"ap", "roc_auc", "precision_at_1pct", "precision_at_n"}
         npz_path = tmp_path / "raw_scores" / f"thyroid_knn_seed{seed}.npz"
         assert npz_path.is_file()
         with np.load(npz_path) as data:
@@ -155,8 +159,10 @@ def test_run_test_experiments_and_summary_tables(monkeypatch, tmp_path):
     csv_path, md_path = runner.write_summary_tables([test_report], tmp_path / "test")
     assert csv_path.is_file() and csv_path.stat().st_size > 0
     assert md_path.is_file() and md_path.stat().st_size > 0
+    csv_text = csv_path.read_text(encoding="utf-8")
+    assert "n_test_anomalies" in csv_text and "precision_at_1pct_mean" in csv_text
     md_text = md_path.read_text(encoding="utf-8")
-    assert "thyroid" in md_text and "knn" in md_text
+    assert "thyroid" in md_text and "knn" in md_text and "Precision@1%" in md_text and "n_test_anomalies" in md_text
 
 
 def test_run_all_benchmarks_smoke(monkeypatch, tmp_path):

@@ -7,7 +7,7 @@ from .metrics import evaluate_scores
 from .model._utils import NeighborhoodInput
 from .model.distances import pairwise_euclidean_distances
 from .model.lrd import calculate_lrd_vectorized
-from .model.lof import calculate_lof_vectorized
+from .model.lof import InductiveLOF, calculate_lof_vectorized
 from .model.neighborhoods import calculate_minpts_neighborhoods
 from .model.reachability import calculate_reachability_distances
 from .preprocessing import DatasetSplit
@@ -31,23 +31,41 @@ def upstream_lof_graph_builder(
 
 def make_lof_scorer(
     min_pts: int,
+    novelty: bool = True,
     graph_builder: NeighborhoodBuilder = upstream_lof_graph_builder,
     lrd_fn: Callable[[NeighborhoodInput, np.ndarray, float], np.ndarray] = calculate_lrd_vectorized,
     lof_fn: Callable[[NeighborhoodInput, np.ndarray], np.ndarray] = calculate_lof_vectorized,
     epsilon: float = 1e-10,
+    max_chunk_bytes: int = 128 * 1024 * 1024,
 ) -> ScorerFn:
     """
-    Create a transductive LOF scorer conforming to the unified (X_train, X_eval) interface.
+    Create a LOF scorer conforming to the unified (X_train, X_eval) interface.
 
-    Computes LOF scores directly on X_eval without referencing ground-truth labels.
-    Pass `graph_builder=...` to swap the neighborhood/reachability backend.
+    When `novelty=True` (default), fits training k-distances and LRDs strictly
+    on X_train and scores unseen X_eval inductively via InductiveLOF.
+    When `novelty=False`, computes transductive LOF scores directly on X_eval
+    (useful for unit tests and transductive parity checks).
     """
     if isinstance(min_pts, (bool, np.bool_)) or not isinstance(min_pts, (int, np.integer)):
         raise ValueError(f"min_pts must be an integer >= 1, got {min_pts!r}.")
     if min_pts < 1:
         raise ValueError(f"min_pts must be >= 1, got {min_pts}.")
+    if not isinstance(novelty, (bool, np.bool_)):
+        raise ValueError(f"novelty must be a boolean, got {novelty!r}.")
 
-    def _score(_X_train: np.ndarray, X_eval: np.ndarray) -> np.ndarray:
+    if bool(novelty):
+        def _score_inductive(X_train: np.ndarray, X_eval: np.ndarray) -> np.ndarray:
+            model = InductiveLOF(
+                min_pts=int(min_pts),
+                epsilon=epsilon,
+                max_chunk_bytes=max_chunk_bytes,
+            )
+            model.fit(X_train)
+            return model.score_samples(X_eval)
+
+        return _score_inductive
+
+    def _score_transductive(_X_train: np.ndarray, X_eval: np.ndarray) -> np.ndarray:
         X_eval_arr = np.asarray(X_eval, dtype=np.float64)
         if X_eval_arr.ndim != 2:
             raise ValueError(f"X_eval must be 2D, got shape {X_eval_arr.shape}.")
@@ -61,7 +79,7 @@ def make_lof_scorer(
         lof_scores = lof_fn(neighborhoods, lrd)
         return np.asarray(lof_scores, dtype=np.float64)
 
-    return _score
+    return _score_transductive
 
 
 def score_and_evaluate_model(

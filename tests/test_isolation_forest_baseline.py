@@ -138,5 +138,5 @@ def test_evaluator_integration():
         y_eval,
     )
 
-    assert set(results) == {"ap", "roc_auc", "precision_at_n"}
+    assert set(results) == {"ap", "roc_auc", "precision_at_1pct", "precision_at_n"}
     assert all(0.0 <= value <= 1.0 for value in results.values())
