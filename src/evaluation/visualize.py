@@ -320,14 +320,21 @@ def plot_minpts_sensitivity(
 
         best_idx = int(np.argmax(ap_mean))
         best_k = min_pts_grid[best_idx]
-        best_ap = ap_mean[best_idx]
+        best_ap = float(ap_mean[best_idx])
         ax.scatter([best_k], [best_ap], color="#D55E00", s=85, zorder=5, marker="*", label=f"Peak MinPts={best_k}")
+
+        low_curve = best_ap < 0.15
+        offset_xy = (0, 14) if low_curve else (0, -28 if idx == 0 else -30)
+        va_align = "bottom" if low_curve else "center"
+        legend_loc = "upper left" if (low_curve and best_k >= 100) else "lower right"
+
         ax.annotate(
             f"Peak: {best_k}\n({best_ap:.3f})",
             xy=(best_k, best_ap),
-            xytext=(0, -28 if idx == 0 else -30),
+            xytext=offset_xy,
             textcoords="offset points",
             ha="center",
+            va=va_align,
             fontsize=8.5,
             fontweight="bold",
             color="#B03A2E",
@@ -341,7 +348,7 @@ def plot_minpts_sensitivity(
         ax.set_xticks(min_pts_grid)
         ax.tick_params(axis="x", rotation=35)
         ax.set_ylim(0.0, min(1.0, float(np.max(ap_mean + ap_std)) + 0.12))
-        ax.legend(loc="lower right", frameon=True, framealpha=0.9, fontsize=8)
+        ax.legend(loc=legend_loc, frameon=True, framealpha=0.9, fontsize=8)
 
     fig.suptitle(
         "LOF Validation AP Sensitivity Across MinPts (Mean ± Std, 5 Seeds)",
