@@ -28,7 +28,7 @@ from src.preprocessing import (
     [
         ("thyroid", (3772, 6), 93),
         ("cardio", (1831, 21), 176),
-        ("creditcard", (20000, 29), 492),
+        ("creditcard", (284807, 29), 492),
     ],
 )
 def test_dataset_loaders_shapes_dtypes_and_anomalies(
@@ -45,10 +45,16 @@ def test_dataset_loaders_shapes_dtypes_and_anomalies(
     assert np.all(np.isfinite(X))
 
 
-def test_creditcard_loader_determinism_and_shuffling() -> None:
-    X_first, y_first = load_creditcard()
-    X_second, y_second = load_creditcard()
+def test_creditcard_loader_full_and_optional_subsampling() -> None:
+    X_full, y_full = load_creditcard()
+    assert X_full.shape == (284_807, 29)
+    assert int(np.sum(y_full == 1)) == 492
 
+    X_first, y_first = load_creditcard(n_samples=20_000, random_state=42)
+    X_second, y_second = load_creditcard(n_samples=20_000, random_state=42)
+
+    assert X_first.shape == (20_000, 29)
+    assert int(np.sum(y_first == 1)) == 492
     assert np.array_equal(X_first, X_second)
     assert np.array_equal(y_first, y_second)
     # Confirm fraud rows are shuffled across the subsample rather than grouped at start
@@ -66,7 +72,7 @@ def test_missing_dataset_and_unknown_name_errors(tmp_path: Path) -> None:
         load_dataset("unknown_dataset")
 
 
-@pytest.mark.parametrize("dataset_name", ["thyroid", "cardio", "creditcard"])
+@pytest.mark.parametrize("dataset_name", ["thyroid", "cardio"])
 def test_five_seed_stratified_splits_and_leak_free_scaling(dataset_name: str) -> None:
     X, y = load_dataset(dataset_name)
     full_anomaly_rate = float(np.mean(y == 1))
@@ -130,6 +136,47 @@ def test_five_seed_stratified_splits_and_leak_free_scaling(dataset_name: str) ->
 
     # Different seeds produce distinct partitions
     assert len(train_feature_signatures) == len(DEFAULT_SEEDS)
+
+
+def test_creditcard_split_before_subsampling_preserves_natural_fraud_rate() -> None:
+    """
+    Verify Credit Card splits all 284,807 rows 60/20/20 first so val/test retain
+    the natural ~0.1727% fraud rate, while only X_train is subsampled to 12,000 rows.
+    """
+    X, y = load_creditcard()
+    natural_rate = float(np.mean(y == 1))
+    assert X.shape == (284_807, 29)
+    assert natural_rate == pytest.approx(492 / 284_807, abs=1e-12)
+
+    unscaled = generate_preprocessed_splits(
+        X, y, seeds=DEFAULT_SEEDS, scale=False, max_train_samples=12_000
+    )
+    scaled = generate_preprocessed_splits(
+        X, y, seeds=DEFAULT_SEEDS, scale=True, max_train_samples=12_000
+    )
+
+    for seed in DEFAULT_SEEDS:
+        raw_split = unscaled[seed]
+        scaled_split = scaled[seed]
+
+        # Train is subsampled to 12,000 rows while retaining all ~295 training frauds
+        assert raw_split.X_train.shape == (12_000, 29)
+        assert int(np.sum(raw_split.y_train == 1)) == 295
+
+        # Val and test remain un-subsampled at the ~0.1727% natural fraud rate
+        assert raw_split.X_val.shape == (56_961, 29)
+        assert raw_split.X_test.shape == (56_962, 29)
+        assert int(np.sum(raw_split.y_val == 1)) in (98, 99)
+        assert int(np.sum(raw_split.y_test == 1)) in (98, 99)
+        assert abs(float(np.mean(raw_split.y_val == 1)) - natural_rate) <= (1.0 / len(raw_split.y_val)) + 1e-12
+        assert abs(float(np.mean(raw_split.y_test == 1)) - natural_rate) <= (1.0 / len(raw_split.y_test)) + 1e-12
+
+        # StandardScaler fitted strictly on subsampled X_train
+        assert scaled_split.scaler is not None
+        assert np.allclose(np.mean(scaled_split.X_train, axis=0), 0.0, atol=1e-10)
+        assert np.allclose(np.std(scaled_split.X_train, axis=0), 1.0, atol=1e-10)
+        expected_test = (raw_split.X_test - np.mean(raw_split.X_train, axis=0)) / np.std(raw_split.X_train, axis=0)
+        assert np.allclose(scaled_split.X_test, expected_test, atol=1e-12)
 
 
 def test_zero_leakage_on_shifted_val_and_test_distributions() -> None:

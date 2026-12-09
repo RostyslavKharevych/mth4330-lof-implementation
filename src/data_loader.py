@@ -71,15 +71,17 @@ def load_cardio(
 
 def load_creditcard(
     data_dir: Optional[Union[str, Path]] = None,
-    n_samples: int = 20_000,
+    n_samples: Optional[int] = None,
     random_state: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Load the Kaggle Credit Card Fraud dataset from creditcard.csv.
 
-    Drops 'Time', retains V1-V28 and 'Amount' (d=29), keeps all fraud rows (y=1),
-    samples legitimate rows (y=0) up to n_samples, and deterministically shuffles
-    the resulting dataset using random_state.
+    Drops 'Time' and retains V1-V28 plus 'Amount' (d=29). By default
+    (n_samples=None), returns the full 284,807-row dataset preserving the
+    natural ~0.1727% fraud rate (492 frauds). When n_samples is provided,
+    retains all fraud rows (y=1), samples normal rows (y=0) up to n_samples,
+    and deterministically shuffles the result.
     """
     path = _resolve_dataset_path("creditcard.csv", data_dir)
     df = pd.read_csv(path)
@@ -91,6 +93,9 @@ def load_creditcard(
 
     X_full = df[_CREDITCARD_FEATURES].to_numpy(dtype=np.float64)
     y_full = df["Class"].to_numpy(dtype=np.int64)
+
+    if n_samples is None:
+        return _validate_loaded_arrays(X_full, y_full, "creditcard")
 
     fraud_indices = np.flatnonzero(y_full == 1)
     normal_indices = np.flatnonzero(y_full == 0)

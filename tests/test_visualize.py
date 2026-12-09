@@ -31,7 +31,7 @@ def _create_synthetic_results(base_dir: Path) -> tuple[Path, Path, Path]:
         for model in models:
             val_by_seed = {}
             test_by_seed = {}
-            aps, aucs, pns, rts = [], [], [], []
+            aps, aucs, p1s, pns, rts = [], [], [], [], []
             for seed in seeds:
                 y_test = np.array([0] * 40 + [1] * 10, dtype=np.int64)
                 scores = np.concatenate([
@@ -44,29 +44,33 @@ def _create_synthetic_results(base_dir: Path) -> tuple[Path, Path, Path]:
                 history = [
                     {
                         "params": {"min_pts": k} if model == "lof" else {"k": k},
-                        "mean": {"ap": 0.5 + 0.004 * k, "roc_auc": 0.85, "precision_at_n": 0.6},
-                        "std": {"ap": 0.0, "roc_auc": 0.0, "precision_at_n": 0.0},
+                        "mean": {"ap": 0.5 + 0.004 * k, "roc_auc": 0.85, "precision_at_1pct": 0.8, "precision_at_n": 0.6},
+                        "std": {"ap": 0.0, "roc_auc": 0.0, "precision_at_1pct": 0.0, "precision_at_n": 0.0},
                     }
                     for k in min_pts_grid
                 ]
                 val_by_seed[str(seed)] = {
                     "best_params": {"min_pts": 40} if model == "lof" else {"k": 40},
-                    "best_validation": {"ap": 0.78, "roc_auc": 0.90, "precision_at_n": 0.70},
+                    "best_validation": {"ap": 0.78, "roc_auc": 0.90, "precision_at_1pct": 0.85, "precision_at_n": 0.70},
                     "history": history,
                 }
                 ap = float(0.75 + rng.uniform(-0.02, 0.02))
                 auc = float(0.88 + rng.uniform(-0.02, 0.02))
+                p1 = float(0.80 + rng.uniform(-0.05, 0.05))
                 pn = float(0.65 + rng.uniform(-0.05, 0.05))
                 rt = 0.01
                 aps.append(ap)
                 aucs.append(auc)
+                p1s.append(p1)
                 pns.append(pn)
                 rts.append(rt)
 
                 test_by_seed[str(seed)] = {
                     "best_params": {"min_pts": 40} if model == "lof" else {"k": 40},
+                    "n_test": 50,
+                    "n_test_anomalies": 10,
                     "validation_metrics": val_by_seed[str(seed)]["best_validation"],
-                    "test_metrics": {"ap": ap, "roc_auc": auc, "precision_at_n": pn},
+                    "test_metrics": {"ap": ap, "roc_auc": auc, "precision_at_1pct": p1, "precision_at_n": pn},
                     "runtime_sec": rt,
                     "raw_scores_path": str(npz_path),
                 }
@@ -93,6 +97,8 @@ def _create_synthetic_results(base_dir: Path) -> tuple[Path, Path, Path]:
                         "model": model,
                         "n_samples": 250,
                         "n_features": 6,
+                        "n_test": 50,
+                        "n_test_anomalies": 10,
                         "seeds": seeds,
                         "selection_metric": "ap",
                         "results_by_seed": test_by_seed,
@@ -100,12 +106,14 @@ def _create_synthetic_results(base_dir: Path) -> tuple[Path, Path, Path]:
                             "mean": {
                                 "ap": float(np.mean(aps)),
                                 "roc_auc": float(np.mean(aucs)),
+                                "precision_at_1pct": float(np.mean(p1s)),
                                 "precision_at_n": float(np.mean(pns)),
                                 "runtime_sec": float(np.mean(rts)),
                             },
                             "std": {
                                 "ap": float(np.std(aps)),
                                 "roc_auc": float(np.std(aucs)),
+                                "precision_at_1pct": float(np.std(p1s)),
                                 "precision_at_n": float(np.std(pns)),
                                 "runtime_sec": float(np.std(rts)),
                             },

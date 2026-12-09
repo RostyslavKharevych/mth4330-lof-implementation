@@ -3,6 +3,8 @@
   "model": "pca",
   "n_samples": 1831,
   "n_features": 21,
+  "n_test": 367,
+  "n_test_anomalies": 35,
   "seeds": [
     42,
     123,
@@ -16,100 +18,122 @@
       "best_params": {
         "n_components": 1
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.43553573370358883,
         "roc_auc": 0.9150625809236081,
+        "precision_at_1pct": 0.0,
         "precision_at_n": 0.45714285714285713
       },
       "test_metrics": {
         "ap": 0.4524217966151987,
         "roc_auc": 0.873407917383821,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.34285714285714286
       },
-      "runtime_sec": 0.0006442909361794591,
-      "raw_scores_path": "results/raw_scores/cardio_pca_seed42.npz"
+      "runtime_sec": 0.0012088001240044832,
+      "raw_scores_path": "results\\raw_scores\\cardio_pca_seed42.npz"
     },
     "123": {
       "best_params": {
         "n_components": 2
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.471948377655389,
         "roc_auc": 0.8830384117393181,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.45714285714285713
       },
       "test_metrics": {
         "ap": 0.4774885778985093,
         "roc_auc": 0.899827882960413,
+        "precision_at_1pct": 0.5,
         "precision_at_n": 0.42857142857142855
       },
-      "runtime_sec": 0.0006965840002521873,
-      "raw_scores_path": "results/raw_scores/cardio_pca_seed123.npz"
+      "runtime_sec": 0.0010923000518232584,
+      "raw_scores_path": "results\\raw_scores\\cardio_pca_seed123.npz"
     },
     "456": {
       "best_params": {
         "n_components": 2
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.5448902139806626,
         "roc_auc": 0.9104013810962451,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5428571428571428
       },
       "test_metrics": {
         "ap": 0.41800841080487616,
         "roc_auc": 0.9028399311531843,
+        "precision_at_1pct": 0.25,
         "precision_at_n": 0.4
       },
-      "runtime_sec": 0.00045658403541892767,
-      "raw_scores_path": "results/raw_scores/cardio_pca_seed456.npz"
+      "runtime_sec": 0.0013711999636143446,
+      "raw_scores_path": "results\\raw_scores\\cardio_pca_seed456.npz"
     },
     "789": {
       "best_params": {
         "n_components": 2
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.5037013789445594,
         "roc_auc": 0.8920155373327578,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5142857142857142
       },
       "test_metrics": {
         "ap": 0.48858723779768204,
         "roc_auc": 0.8783993115318416,
+        "precision_at_1pct": 0.5,
         "precision_at_n": 0.45714285714285713
       },
-      "runtime_sec": 0.0004261250142008066,
-      "raw_scores_path": "results/raw_scores/cardio_pca_seed789.npz"
+      "runtime_sec": 0.0012608999386429787,
+      "raw_scores_path": "results\\raw_scores\\cardio_pca_seed789.npz"
     },
     "1011": {
       "best_params": {
         "n_components": 2
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6017121061139556,
         "roc_auc": 0.922917565817868,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5428571428571428
       },
       "test_metrics": {
         "ap": 0.45754348488124214,
         "roc_auc": 0.901118760757315,
+        "precision_at_1pct": 0.5,
         "precision_at_n": 0.37142857142857144
       },
-      "runtime_sec": 0.0006387500325217843,
-      "raw_scores_path": "results/raw_scores/cardio_pca_seed1011.npz"
+      "runtime_sec": 0.0012071998789906502,
+      "raw_scores_path": "results\\raw_scores\\cardio_pca_seed1011.npz"
     }
   },
   "summary": {
     "mean": {
       "ap": 0.45880990159950175,
       "roc_auc": 0.8911187607573149,
+      "precision_at_1pct": 0.5,
       "precision_at_n": 0.39999999999999997,
-      "runtime_sec": 0.000572466803714633
+      "runtime_sec": 0.001228079991415143
     },
     "std": {
       "ap": 0.024260074389833373,
       "roc_auc": 0.012559402904575776,
+      "precision_at_1pct": 0.15811388300841897,
       "precision_at_n": 0.04040610178208842,
-      "runtime_sec": 0.00010936360111824512
+      "runtime_sec": 9.033754452734043e-05
     }
   }
 }

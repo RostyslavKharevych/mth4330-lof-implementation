@@ -15,11 +15,6 @@ from baselines.isolation_forest import make_isolation_forest_scorer
 from baselines.knn_distance import make_knn_scorer
 from baselines.pca_recon import make_pca_scorer
 from src.evaluator import make_lof_scorer
-from src.model.distances import pairwise_euclidean_distances
-from src.model.lof import calculate_lof_vectorized
-from src.model.lrd import calculate_lrd_vectorized
-from src.model.neighborhoods import calculate_minpts_neighborhoods
-from src.model.reachability import calculate_reachability_distances
 
 DATASET_ORDER: tuple[str, ...] = ("thyroid", "cardio", "creditcard")
 MODEL_ORDER: tuple[str, ...] = ("lof", "knn", "pca", "isolation_forest")
@@ -27,7 +22,7 @@ MODEL_ORDER: tuple[str, ...] = ("lof", "knn", "pca", "isolation_forest")
 DATASET_LABELS: dict[str, str] = {
     "thyroid": "ODDS Thyroid (n=3,772, d=6)",
     "cardio": "ADBench Cardio (n=1,831, d=21)",
-    "creditcard": "Credit Card Fraud (n=20,000, d=29)",
+    "creditcard": "Credit Card Fraud (n=284,807, d=29)",
 }
 
 DATASET_SHORT_LABELS: dict[str, str] = {
@@ -192,13 +187,14 @@ def _draw_pr_roc_pair(
         )
         ax_roc.fill_between(grid, roc_lo, roc_hi, color=style["color"], alpha=0.14)
 
+    pos_label = f"Random ({pos_rate:.4f})" if pos_rate < 0.01 else f"Random ({pos_rate:.3f})"
     ax_pr.axhline(
         pos_rate,
         color="#666666",
         linestyle="--",
         linewidth=1.0,
         alpha=0.75,
-        label=f"Random ({pos_rate:.3f})",
+        label=pos_label,
     )
     ax_pr.set_xlim(0.0, 1.0)
     ax_pr.set_ylim(0.0, 1.02)
@@ -324,14 +320,21 @@ def plot_minpts_sensitivity(
 
         best_idx = int(np.argmax(ap_mean))
         best_k = min_pts_grid[best_idx]
-        best_ap = ap_mean[best_idx]
+        best_ap = float(ap_mean[best_idx])
         ax.scatter([best_k], [best_ap], color="#D55E00", s=85, zorder=5, marker="*", label=f"Peak MinPts={best_k}")
+
+        low_curve = best_ap < 0.15
+        offset_xy = (0, 14) if low_curve else (0, -28 if idx == 0 else -30)
+        va_align = "bottom" if low_curve else "center"
+        legend_loc = "upper left" if (low_curve and best_k >= 100) else "lower right"
+
         ax.annotate(
             f"Peak: {best_k}\n({best_ap:.3f})",
             xy=(best_k, best_ap),
-            xytext=(0, -28 if idx == 0 else -30),
+            xytext=offset_xy,
             textcoords="offset points",
             ha="center",
+            va=va_align,
             fontsize=8.5,
             fontweight="bold",
             color="#B03A2E",
@@ -345,7 +348,7 @@ def plot_minpts_sensitivity(
         ax.set_xticks(min_pts_grid)
         ax.tick_params(axis="x", rotation=35)
         ax.set_ylim(0.0, min(1.0, float(np.max(ap_mean + ap_std)) + 0.12))
-        ax.legend(loc="lower right", frameon=True, framealpha=0.9, fontsize=8)
+        ax.legend(loc=legend_loc, frameon=True, framealpha=0.9, fontsize=8)
 
     fig.suptitle(
         "LOF Validation AP Sensitivity Across MinPts (Mean ± Std, 5 Seeds)",
@@ -357,11 +360,19 @@ def plot_minpts_sensitivity(
     return _save_figure(fig, output_dir, "minpts_sensitivity")
 
 
-def _make_tie_free_varying_density(seed: int = 42, n_per_cluster: int = 60) -> np.ndarray:
-    """Create a tie-free varying-density 2D dataset with local and global outliers."""
+def _make_tie_free_varying_density_split(
+    seed: int = 42,
+    n_train_per_cluster: int = 60,
+    n_eval_per_cluster: int = 30,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Create tie-free varying-density (X_train, X_eval) splits with local and global outliers."""
     rng = np.random.default_rng(seed)
-    dense = rng.normal(loc=(0.0, 0.0), scale=0.15, size=(n_per_cluster, 2))
-    sparse = rng.normal(loc=(15.0, 15.0), scale=2.5, size=(n_per_cluster, 2))
+    dense_train = rng.normal(loc=(0.0, 0.0), scale=0.15, size=(n_train_per_cluster, 2))
+    sparse_train = rng.normal(loc=(15.0, 15.0), scale=2.5, size=(n_train_per_cluster, 2))
+    X_train = np.vstack([dense_train, sparse_train])
+
+    dense_eval = rng.normal(loc=(0.0, 0.0), scale=0.15, size=(n_eval_per_cluster, 2))
+    sparse_eval = rng.normal(loc=(15.0, 15.0), scale=2.5, size=(n_eval_per_cluster, 2))
     outliers = np.array(
         [
             [1.6, 1.4],
@@ -372,7 +383,8 @@ def _make_tie_free_varying_density(seed: int = 42, n_per_cluster: int = 60) -> n
         ],
         dtype=np.float64,
     )
-    return np.vstack([dense, sparse, outliers])
+    X_eval = np.vstack([dense_eval, sparse_eval, outliers])
+    return X_train, X_eval
 
 
 def plot_sklearn_parity_and_runtime(
@@ -385,23 +397,22 @@ def plot_sklearn_parity_and_runtime(
     seed: int = 42,
 ) -> list[Path]:
     """
-    Generate Figure 3:
-    Left: Custom LOF vs scikit-learn parity scatter & residual inset (tie-free data).
+    Generate Figure 1:
+    Left: Custom inductive (novelty=True) LOF vs -sklearn.score_samples parity scatter & residual inset.
     Right: Empirical wall-clock runtime scaling across sample sizes N.
     """
     _configure_matplotlib_style()
 
-    # 1. Parity check on tie-free varying-density synthetic dataset
-    X_parity = _make_tie_free_varying_density(seed=seed)
-    D = pairwise_euclidean_distances(X_parity)
-    kdist, neighborhoods = calculate_minpts_neighborhoods(D, min_pts=parity_min_pts)
-    reach_dist = calculate_reachability_distances(D, kdist)
-    lrd = calculate_lrd_vectorized(neighborhoods, reach_dist)
-    our_lof = calculate_lof_vectorized(neighborhoods, lrd)
+    # 1. Inductive parity check on tie-free varying-density synthetic split
+    X_train_parity, X_eval_parity = _make_tie_free_varying_density_split(seed=seed)
+    inductive_scorer = make_lof_scorer(min_pts=parity_min_pts, novelty=True)
+    our_lof = inductive_scorer(X_train_parity, X_eval_parity)
 
-    sk_lof_model = LocalOutlierFactor(n_neighbors=parity_min_pts, metric="euclidean")
-    sk_lof_model.fit(X_parity)
-    sklearn_lof = -sk_lof_model.negative_outlier_factor_
+    sk_lof_model = LocalOutlierFactor(
+        n_neighbors=parity_min_pts, metric="euclidean", novelty=True
+    )
+    sk_lof_model.fit(X_train_parity)
+    sklearn_lof = -sk_lof_model.score_samples(X_eval_parity)
 
     residuals = our_lof - sklearn_lof
     max_abs_diff = float(np.max(np.abs(residuals)))
@@ -421,15 +432,18 @@ def plot_sklearn_parity_and_runtime(
         X_tr = rng.normal(size=(n, runtime_d))
         X_ev = rng.normal(size=(n, runtime_d))
 
-        # Custom LOF (transductive on X_ev)
-        lof_scorer = make_lof_scorer(min_pts=runtime_k)
+        # Custom inductive LOF (fit on X_tr, score X_ev)
+        lof_scorer = make_lof_scorer(min_pts=runtime_k, novelty=True)
         t0 = time.perf_counter()
         _ = lof_scorer(X_tr, X_ev)
         timing_records["lof_ours"].append(time.perf_counter() - t0)
 
-        # scikit-learn LOF (transductive on X_ev)
+        # scikit-learn inductive LOF (fit on X_tr, score_samples X_ev)
         t0 = time.perf_counter()
-        _ = LocalOutlierFactor(n_neighbors=runtime_k, metric="euclidean").fit(X_ev)
+        sk_rt = LocalOutlierFactor(
+            n_neighbors=runtime_k, metric="euclidean", novelty=True
+        ).fit(X_tr)
+        _ = sk_rt.score_samples(X_ev)
         timing_records["lof_sklearn"].append(time.perf_counter() - t0)
 
         # Baselines (fit on X_tr, score X_ev)
@@ -468,14 +482,14 @@ def plot_sklearn_parity_and_runtime(
         color="#0072B2",
         edgecolors="white",
         linewidths=0.4,
-        label=f"Points (n={len(X_parity)}, MinPts={parity_min_pts})",
+        label=f"Eval points (n_eval={len(X_eval_parity)}, n_train={len(X_train_parity)}, MinPts={parity_min_pts})",
         zorder=3,
     )
     ax_par.set_xlim(lims)
     ax_par.set_ylim(lims)
-    ax_par.set_xlabel("scikit-learn LOF Score")
-    ax_par.set_ylabel("Custom LOF Score")
-    ax_par.set_title("scikit-learn Parity Verification (Tie-Free Data)")
+    ax_par.set_xlabel("scikit-learn Inductive LOF (-score_samples)")
+    ax_par.set_ylabel("Custom Inductive LOF Score")
+    ax_par.set_title("scikit-learn Inductive Parity (novelty=True, Tie-Free)")
     ax_par.legend(loc="upper left", frameon=True, framealpha=0.9)
     ax_par.text(
         0.04,
@@ -548,7 +562,7 @@ def plot_benchmark_summary_bars(
     datasets: Sequence[str] = DATASET_ORDER,
     models: Sequence[str] = MODEL_ORDER,
 ) -> list[Path]:
-    """Generate grouped bar chart comparing Test AP, ROC-AUC, and Precision@n across models & datasets."""
+    """Generate grouped bar chart comparing Test AP, ROC-AUC, and Precision@1% Budget across models & datasets."""
     _configure_matplotlib_style()
     test_dir = Path(test_dir)
 
@@ -560,7 +574,7 @@ def plot_benchmark_summary_bars(
     metrics_spec = [
         ("ap", "Test Average Precision (AP)"),
         ("roc_auc", "Test ROC-AUC"),
-        ("precision_at_n", "Test Precision@n"),
+        ("precision_at_1pct", "Test Precision@1% Budget"),
     ]
 
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8), sharey=True)

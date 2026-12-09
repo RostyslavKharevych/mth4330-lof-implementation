@@ -3,6 +3,8 @@
   "model": "knn",
   "n_samples": 1831,
   "n_features": 21,
+  "n_test": 367,
+  "n_test_anomalies": 35,
   "seeds": [
     42,
     123,
@@ -16,100 +18,122 @@
       "best_params": {
         "k": 150
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.551662939256692,
         "roc_auc": 0.9398359948208891,
+        "precision_at_1pct": 0.5,
         "precision_at_n": 0.5714285714285714
       },
       "test_metrics": {
         "ap": 0.624032405759958,
         "roc_auc": 0.9369191049913942,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.6285714285714286
       },
-      "runtime_sec": 0.02587841683998704,
-      "raw_scores_path": "results/raw_scores/cardio_knn_seed42.npz"
+      "runtime_sec": 0.012773799942806363,
+      "raw_scores_path": "results\\raw_scores\\cardio_knn_seed42.npz"
     },
     "123": {
       "best_params": {
         "k": 150
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6027657676768097,
         "roc_auc": 0.9336210617177385,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.5714285714285714
       },
       "test_metrics": {
         "ap": 0.6495278365841365,
         "roc_auc": 0.9310671256454389,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.6285714285714286
       },
-      "runtime_sec": 0.004010250326246023,
-      "raw_scores_path": "results/raw_scores/cardio_knn_seed123.npz"
+      "runtime_sec": 0.011998499976471066,
+      "raw_scores_path": "results\\raw_scores\\cardio_knn_seed123.npz"
     },
     "456": {
       "best_params": {
         "k": 150
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6823568814166706,
         "roc_auc": 0.9695295640914976,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.7142857142857143
       },
       "test_metrics": {
         "ap": 0.5215873875175471,
         "roc_auc": 0.9319277108433734,
+        "precision_at_1pct": 0.25,
         "precision_at_n": 0.5428571428571428
       },
-      "runtime_sec": 0.0034747496247291565,
-      "raw_scores_path": "results/raw_scores/cardio_knn_seed456.npz"
+      "runtime_sec": 0.012891999911516905,
+      "raw_scores_path": "results\\raw_scores\\cardio_knn_seed456.npz"
     },
     "789": {
       "best_params": {
         "k": 150
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6128172019903058,
         "roc_auc": 0.9296504100129478,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.6
       },
       "test_metrics": {
         "ap": 0.6303792992353339,
         "roc_auc": 0.9252151462994835,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.6285714285714286
       },
-      "runtime_sec": 0.003890584222972393,
-      "raw_scores_path": "results/raw_scores/cardio_knn_seed789.npz"
+      "runtime_sec": 0.012506099883466959,
+      "raw_scores_path": "results\\raw_scores\\cardio_knn_seed789.npz"
     },
     "1011": {
       "best_params": {
         "k": 150
       },
+      "n_test": 367,
+      "n_test_anomalies": 35,
       "validation_metrics": {
         "ap": 0.6847740869463922,
         "roc_auc": 0.9356063875701338,
+        "precision_at_1pct": 1.0,
         "precision_at_n": 0.6571428571428571
       },
       "test_metrics": {
         "ap": 0.6196006039482769,
         "roc_auc": 0.9361445783132529,
+        "precision_at_1pct": 0.75,
         "precision_at_n": 0.5714285714285714
       },
-      "runtime_sec": 0.0035635000094771385,
-      "raw_scores_path": "results/raw_scores/cardio_knn_seed1011.npz"
+      "runtime_sec": 0.012492799898609519,
+      "raw_scores_path": "results\\raw_scores\\cardio_knn_seed1011.npz"
     }
   },
   "summary": {
     "mean": {
       "ap": 0.6090255066090504,
       "roc_auc": 0.9322547332185886,
+      "precision_at_1pct": 0.7,
       "precision_at_n": 0.6,
-      "runtime_sec": 0.00816350020468235
+      "runtime_sec": 0.012532639922574163
     },
     "std": {
       "ap": 0.04489741099229803,
       "roc_auc": 0.0041942913172253226,
+      "precision_at_1pct": 0.2449489742783178,
       "precision_at_n": 0.03614031611621006,
-      "runtime_sec": 0.008859683411185502
+      "runtime_sec": 0.00030818657992185734
     }
   }
 }

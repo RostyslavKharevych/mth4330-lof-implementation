@@ -85,6 +85,59 @@ def stratified_train_val_test_split(
     )
 
 
+def subsample_training_split(
+    split: DatasetSplit,
+    max_train_samples: int,
+    random_state: Optional[int] = None,
+) -> DatasetSplit:
+    """
+    Subsample only the training partition after splitting while leaving val and test untouched.
+
+    Retains all training anomalies (y_train == 1) and deterministically samples
+    normal training rows (y_train == 0) so total training rows equal max_train_samples.
+    """
+    if (
+        isinstance(max_train_samples, (bool, np.bool_))
+        or not isinstance(max_train_samples, (int, np.integer))
+        or max_train_samples < 1
+    ):
+        raise ValueError(f"max_train_samples must be a positive integer, got {max_train_samples!r}.")
+
+    n_train = len(split.y_train)
+    if n_train <= max_train_samples:
+        return split
+
+    fraud_indices = np.flatnonzero(split.y_train == 1)
+    normal_indices = np.flatnonzero(split.y_train == 0)
+    n_fraud = len(fraud_indices)
+    if max_train_samples < n_fraud:
+        raise ValueError(
+            f"max_train_samples ({max_train_samples}) cannot be smaller than training anomalies ({n_fraud})."
+        )
+
+    n_normal_keep = max_train_samples - n_fraud
+    if n_normal_keep > len(normal_indices):
+        raise ValueError(
+            f"Requested {n_normal_keep} normal training samples, but only {len(normal_indices)} available."
+        )
+
+    rng = np.random.default_rng(split.seed if random_state is None else random_state)
+    sampled_normal = rng.choice(normal_indices, size=n_normal_keep, replace=False)
+    combined = np.concatenate([fraud_indices, sampled_normal])
+    shuffled = combined[rng.permutation(len(combined))]
+
+    return DatasetSplit(
+        X_train=split.X_train[shuffled],
+        X_val=split.X_val,
+        X_test=split.X_test,
+        y_train=split.y_train[shuffled],
+        y_val=split.y_val,
+        y_test=split.y_test,
+        seed=split.seed,
+        scaler=None,
+    )
+
+
 def standardize_split(split: DatasetSplit) -> DatasetSplit:
     """
     Standardize train, validation, and test features without data leakage.
@@ -121,6 +174,7 @@ def generate_preprocessed_splits(
     y: np.ndarray,
     seeds: Sequence[int] = DEFAULT_SEEDS,
     scale: bool = True,
+    max_train_samples: Optional[int] = None,
 ) -> dict[int, DatasetSplit]:
     """
     Generate deterministic 60/20/20 stratified splits across multiple random seeds.
@@ -130,6 +184,8 @@ def generate_preprocessed_splits(
         y: Binary label vector of shape (N,).
         seeds: Sequence of distinct integer seeds (defaults to DEFAULT_SEEDS).
         scale: When True, apply leak-free training-only standardization to each split.
+        max_train_samples: Optional cap applied strictly to X_train/y_train after
+            stratified splitting (keeping all training anomalies and untouched val/test).
 
     Returns:
         Dictionary mapping each seed to its DatasetSplit.
@@ -142,5 +198,9 @@ def generate_preprocessed_splits(
     splits: dict[int, DatasetSplit] = {}
     for seed in seeds:
         split = stratified_train_val_test_split(X, y, random_state=seed)
+        if max_train_samples is not None:
+            split = subsample_training_split(
+                split, max_train_samples=max_train_samples, random_state=seed
+            )
         splits[seed] = standardize_split(split) if scale else split
     return splits

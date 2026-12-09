@@ -1,5 +1,6 @@
 
 import numpy as np
+from scipy.spatial.distance import cdist
 
 
 def validate_input(X: np.ndarray) -> np.ndarray:
@@ -37,16 +38,29 @@ def pairwise_euclidean_distances(X: np.ndarray) -> np.ndarray:
         Symmetric distance matrix of shape (n_samples, n_samples).
     """
     X = validate_input(X)
-
-    n_samples = X.shape[0]
-    distances = np.zeros((n_samples, n_samples), dtype=np.float64)
-
-    for i in range(n_samples - 1):
-        differences = X[i + 1:] - X[i]
-
-        row_distances = np.linalg.norm(differences, axis=1)
-
-        distances[i, i + 1:] = row_distances
-        distances[i + 1:, i] = row_distances
-
+    distances = cdist(X, X, metric="euclidean")
+    np.fill_diagonal(distances, 0.0)
     return distances
+
+
+def pairwise_euclidean_distances_between(
+    X_query: np.ndarray,
+    X_reference: np.ndarray,
+) -> np.ndarray:
+    """
+    Compute pairwise Euclidean distances between query rows and reference rows.
+
+    Args:
+        X_query: Query feature matrix of shape (n_query, n_features).
+        X_reference: Reference feature matrix of shape (n_ref, n_features).
+
+    Returns:
+        Distance matrix of shape (n_query, n_ref).
+    """
+    X_q = validate_input(X_query)
+    X_r = validate_input(X_reference)
+    if X_q.shape[1] != X_r.shape[1]:
+        raise ValueError(
+            f"Feature count mismatch between X_query ({X_q.shape[1]}) and X_reference ({X_r.shape[1]})."
+        )
+    return cdist(X_q, X_r, metric="euclidean")

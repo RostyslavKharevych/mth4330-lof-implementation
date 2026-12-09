@@ -20,7 +20,9 @@ from src.metrics import (
     compute_average_precision,
     compute_precision_at_n,
     compute_roc_auc,
+    default_alert_budget,
     evaluate_scores,
+    precision_at_budget,
 )
 from src.preprocessing import generate_preprocessed_splits
 
@@ -61,6 +63,29 @@ def test_precision_at_n_tie_handling_is_permutation_invariant() -> None:
     constant_scores = np.full(5, 1.0)
     assert compute_precision_at_n(y_all_tied_a, constant_scores) == pytest.approx(0.4)
     assert compute_precision_at_n(y_all_tied_b, constant_scores) == pytest.approx(0.4)
+
+
+def test_precision_at_budget_and_default_alert_budget() -> None:
+    y_true = np.array([1, 1, 0, 0, 0])
+    scores = np.array([0.9, 0.5, 0.5, 0.2, 0.1])
+    assert precision_at_budget(y_true, scores, budget=1) == pytest.approx(1.0)
+    # Budget=2 cuts across the 0.5 tie: 1 TP above + 0.5 expected TP from tie -> 1.5 / 2 = 0.75
+    assert precision_at_budget(y_true, scores, budget=2) == pytest.approx(0.75)
+
+    perm = np.array([3, 1, 4, 0, 2])
+    assert precision_at_budget(y_true[perm], scores[perm], budget=2) == pytest.approx(0.75)
+
+    assert default_alert_budget(755) == 8
+    assert default_alert_budget(367) == 4
+    assert default_alert_budget(56_962) == 570
+    assert default_alert_budget(20) == 1
+
+    with pytest.raises(ValueError, match="integer >= 1"):
+        precision_at_budget(y_true, scores, budget=True)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="budget must be in"):
+        precision_at_budget(y_true, scores, budget=0)
+    with pytest.raises(ValueError, match="budget must be in"):
+        precision_at_budget(y_true, scores, budget=6)
 
 
 def test_metrics_validation_errors() -> None:
@@ -109,16 +134,17 @@ def test_evaluator_unified_interface_and_label_withholding() -> None:
     splits = generate_preprocessed_splits(X, y, seeds=(42, 123), scale=True)
     split = splits[42]
 
-    # 1. Transductive LOF scorer evaluates val and test partitions cleanly
+    # 1. Inductive LOF scorer (default novelty=True) evaluates val and test partitions cleanly
     lof_scorer = make_lof_scorer(min_pts=5)
     val_metrics = evaluate_split(lof_scorer, split, partition="val")
     test_metrics = evaluate_split(lof_scorer, split, partition="test")
 
     for metrics in (val_metrics, test_metrics):
-        assert set(metrics.keys()) == {"ap", "roc_auc", "precision_at_n"}
+        assert set(metrics.keys()) == {"ap", "roc_auc", "precision_at_1pct", "precision_at_n"}
         assert metrics["ap"] == pytest.approx(1.0)
         assert metrics["roc_auc"] == pytest.approx(1.0)
         assert metrics["precision_at_n"] == pytest.approx(1.0)
+        assert 0.0 <= metrics["precision_at_1pct"] <= 1.0
 
     # 2. Inductive baseline scorer shares the exact same (X_train, X_eval) interface
     seen_args: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
@@ -152,7 +178,7 @@ def test_evaluator_custom_graph_builder_one_line_swap() -> None:
         reach[-1, :] = 100.0
         return neighborhoods, reach
 
-    scorer = make_lof_scorer(min_pts=3, graph_builder=custom_graph_builder)
+    scorer = make_lof_scorer(min_pts=3, novelty=False, graph_builder=custom_graph_builder)
     X_dummy = np.zeros((10, 2))
     y_dummy = np.array([0] * 9 + [1], dtype=np.int64)
 
@@ -198,7 +224,7 @@ def test_evaluator_upstream_pipeline_parity_with_sklearn() -> None:
     X_eval = np.vstack([dense, sparse, outliers])
 
     min_pts = 8
-    scorer = make_lof_scorer(min_pts=min_pts)
+    scorer = make_lof_scorer(min_pts=min_pts, novelty=False)
     our_scores = scorer(np.empty((0, 2)), X_eval)
 
     sklearn_model = LocalOutlierFactor(n_neighbors=min_pts, metric="euclidean")
